@@ -37,6 +37,13 @@
 - Koneksi: Membutuhkan koneksi internet aktif untuk semua operasi
 - Pengguna: Maksimal 2 role — Owner dan Pekerja
 
+### Perubahan UI Group 2 (April 2026)
+
+Aplikasi telah mengalami pembaruan signifikan dari Group 1 ke Group 2 dengan penambahan:
+- **9 Screen Baru**: Registrasi Pekerja, Lupa Password, Notifikasi, Pengaturan Profil, Detail Transaksi, Riwayat Stok Rusak, Pilih Metode Pembayaran, Transaksi Berhasil, Bakar Series
+- **6 Screen Diubah**: Login, Restock, Input Stok Rusak, Manajemen Produk, Alur Kasir Worker, Worker Dashboard
+- **1 Screen Dihapus**: Form Input Stok Rusak versi lama
+
 ### Keputusan Desain Utama
 
 | Keputusan | Pilihan | Alasan |
@@ -136,7 +143,7 @@ graph LR
 
 ## 3. Desain Database (Supabase PostgreSQL)
 
-### 3.1 Entity Relationship Diagram
+### 3.1 Entity Relationship Diagram (Updated Group 2)
 
 ```mermaid
 erDiagram
@@ -146,6 +153,8 @@ erDiagram
         text password_hash
         text role "owner|pekerja"
         text nama_lengkap
+        text email
+        text nomor_hp
         boolean is_active
         timestamptz created_at
         timestamptz updated_at
@@ -153,8 +162,8 @@ erDiagram
 
     produk {
         int id PK
-        text tipe "kukus_kecil|kukus_besar|mentai"
-        text varian "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia|mix"
+        text tipe "kukus_kecil|kukus_besar|mentai|bakar"
+        text varian "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia|mix|saus_bbq"
         int harga
         boolean is_active
         timestamptz created_at
@@ -163,7 +172,7 @@ erDiagram
 
     stok_bahan {
         int id PK
-        text nama_bahan UK "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia"
+        text nama_bahan UK "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia|saus_bbq"
         int jumlah
         timestamptz updated_at
     }
@@ -196,7 +205,7 @@ erDiagram
     restock_log {
         int id PK
         uuid user_id FK
-        text nama_bahan "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia"
+        text nama_bahan "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia|saus_bbq"
         int jumlah_tambah
         int stok_sebelum
         int stok_sesudah
@@ -206,21 +215,51 @@ erDiagram
     stok_rusak {
         int id PK
         uuid user_id FK
-        text nama_bahan "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia"
+        text nama_bahan "ayam_ori|ayam_udang|smokebeef|keju|nori|lumpia|saus_bbq"
         int jumlah_rusak
         int stok_sebelum
         int stok_sesudah
+        text alasan_kerusakan "pecah_rusak|kadaluarsa|kontaminasi"
         text keterangan
+        timestamptz created_at
+    }
+
+    notifications {
+        int id PK
+        uuid user_id FK
+        text tipe "stok_kritis|laporan_bulanan|pembaruan_sistem|purchase_order|pesanan_baru|shift_selesai|jadwal_kebersihan"
+        text judul
+        text pesan
+        boolean is_read
+        timestamptz created_at
+    }
+
+    payment_methods {
+        int id PK
+        int transaksi_id FK
+        text metode "tunai|qris"
         timestamptz created_at
     }
 
     users ||--o{ transaksi : "melakukan"
     users ||--o{ restock_log : "mencatat"
     users ||--o{ stok_rusak : "mencatat"
+    users ||--o{ notifications : "menerima"
     transaksi ||--|{ detail_transaksi : "memiliki"
+    transaksi ||--o| payment_methods : "menggunakan"
     produk ||--o{ detail_transaksi : "termasuk dalam"
     detail_transaksi ||--o{ detail_mix : "memiliki (jika Mix)"
 ```
+
+**Perubahan ERD Group 2:**
+- ✅ Tambah kolom `email` dan `nomor_hp` di tabel `users`
+- ✅ Update constraint `tipe` di tabel `produk` untuk mendukung "bakar"
+- ✅ Update constraint `varian` di tabel `produk` untuk mendukung "saus_bbq"
+- ✅ Update `nama_bahan` di semua tabel untuk mendukung "saus_bbq"
+- ✅ Tambah kolom `alasan_kerusakan` di tabel `stok_rusak`
+- ✅ Tambah tabel baru `notifications`
+- ✅ Tambah tabel baru `payment_methods`
+- ✅ Tambah relasi baru: users → notifications, transaksi → payment_methods
 
 ### 3.2 Spesifikasi Tabel Lengkap (PostgreSQL)
 
@@ -259,8 +298,8 @@ CREATE POLICY "Owners can view all users" ON users
 | Kolom | Tipe | Constraint | Keterangan |
 |---|---|---|---|
 | id | SERIAL | PK | ID unik produk |
-| tipe | TEXT | NOT NULL, CHECK (tipe IN ('kukus_kecil','kukus_besar','mentai')) | Tipe produk |
-| varian | TEXT | NOT NULL, CHECK (varian IN ('ayam_ori','ayam_udang','smokebeef','keju','nori','lumpia','mix')) | Varian produk |
+| tipe | TEXT | NOT NULL, CHECK (tipe IN ('kukus_kecil','kukus_besar','mentai','bakar')) | Tipe produk |
+| varian | TEXT | NOT NULL, CHECK (varian IN ('ayam_ori','ayam_udang','smokebeef','keju','nori','lumpia','mix','saus_bbq')) | Varian produk |
 | harga | INTEGER | NOT NULL, CHECK (harga > 0) | Harga dalam Rupiah |
 | is_active | BOOLEAN | DEFAULT true | Status aktif produk |
 | created_at | TIMESTAMPTZ | DEFAULT now() | Waktu pembuatan |
@@ -350,7 +389,7 @@ CREATE POLICY "Pekerja can update own transactions" ON transaksi
 | updated_at | TIMESTAMP | ON UPDATE CURRENT_TIMESTAMP | Waktu update terakhir |
 | | UNIQUE KEY | (tipe, varian) | Kombinasi tipe+varian unik |
 
-**Data Awal (Seed):**
+**Data Awal (Seed) - Updated Group 2:**
 
 | Tipe | Varian | Harga |
 |---|---|---|
@@ -373,6 +412,7 @@ CREATE POLICY "Pekerja can update own transactions" ON transaksi
 | mentai | smokebeef | 30000 |
 | mentai | keju | 30000 |
 | mentai | nori | 30000 |
+| bakar | saus_bbq | 18000 |
 
 #### Tabel: `stok_bahan`
 
@@ -449,7 +489,29 @@ CREATE POLICY "Only owners can manage restock logs" ON restock_log
 | jumlah_rusak | INTEGER | NOT NULL, CHECK (jumlah_rusak > 0) | Jumlah yang rusak |
 | stok_sebelum | INTEGER | NOT NULL, CHECK (stok_sebelum >= 0) | Stok sebelum pencatatan |
 | stok_sesudah | INTEGER | NOT NULL, CHECK (stok_sesudah >= 0) | Stok setelah pencatatan |
+| alasan_kerusakan | TEXT | CHECK (alasan_kerusakan IN ('pecah_rusak','kadaluarsa','kontaminasi')) | Alasan kerusakan |
 | keterangan | TEXT | NULL | Keterangan opsional |
+| created_at | TIMESTAMPTZ | DEFAULT now() | Waktu pencatatan |
+
+#### Tabel: `notifications` (BARU)
+
+| Kolom | Tipe | Constraint | Keterangan |
+|---|---|---|---|
+| id | SERIAL | PK | ID unik notifikasi |
+| user_id | UUID | FK → users.id, NOT NULL | Penerima notifikasi |
+| tipe | TEXT | NOT NULL, CHECK (tipe IN ('stok_kritis','laporan_bulanan','pembaruan_sistem','purchase_order','pesanan_baru','shift_selesai','jadwal_kebersihan')) | Tipe notifikasi |
+| judul | TEXT | NOT NULL | Judul notifikasi |
+| pesan | TEXT | NOT NULL | Isi pesan |
+| is_read | BOOLEAN | DEFAULT false | Status sudah dibaca |
+| created_at | TIMESTAMPTZ | DEFAULT now() | Waktu notifikasi |
+
+#### Tabel: `payment_methods` (BARU)
+
+| Kolom | Tipe | Constraint | Keterangan |
+|---|---|---|---|
+| id | SERIAL | PK | ID unik |
+| transaksi_id | INTEGER | FK → transaksi.id, NOT NULL | Referensi transaksi |
+| metode | TEXT | NOT NULL, CHECK (metode IN ('tunai','qris')) | Metode pembayaran |
 | created_at | TIMESTAMPTZ | DEFAULT now() | Waktu pencatatan |
 
 **RLS Policy**:
@@ -805,10 +867,130 @@ classDiagram
         +int totalPendapatan
     }
 
+    class NotificationModel {
+        +int id
+        +int userId
+        +String title
+        +String message
+        +NotificationType type
+        +bool isRead
+        +DateTime createdAt
+        +String? actionUrl
+        +bool isStokKritis()
+        +bool isTransaksi()
+        +NotificationModel fromJson(Map json)
+        +Map toJson()
+    }
+
+    class NotificationType {
+        <<enumeration>>
+        STOK_KRITIS
+        TRANSAKSI_BARU
+        RESTOCK
+        STOK_RUSAK
+        SISTEM
+    }
+
+    class PaymentModel {
+        +int id
+        +int transaksiId
+        +PaymentMethod method
+        +int amount
+        +DateTime paidAt
+        +String? referenceNumber
+        +PaymentModel fromJson(Map json)
+        +Map toJson()
+    }
+
+    class PaymentMethod {
+        <<enumeration>>
+        TUNAI
+        QRIS
+        TRANSFER_BANK
+        E_WALLET
+    }
+
+    class DamagedStockModel {
+        +int id
+        +int userId
+        +String namaOwner
+        +String namaBahan
+        +int jumlahRusak
+        +int stokSebelum
+        +int stokSesudah
+        +DamageReason reason
+        +String keterangan
+        +DateTime createdAt
+        +String displayReason()
+        +DamagedStockModel fromJson(Map json)
+        +Map toJson()
+    }
+
+    class DamageReason {
+        <<enumeration>>
+        KADALUARSA
+        RUSAK_FISIK
+        TUMPAH
+        KONTAMINASI
+        LAINNYA
+    }
+
+    class ProfileModel {
+        +int id
+        +String username
+        +String namaLengkap
+        +String role
+        +String? email
+        +String? noTelepon
+        +String? alamat
+        +DateTime? tanggalBergabung
+        +String? fotoProfil
+        +bool canEditProfile()
+        +ProfileModel fromJson(Map json)
+        +Map toJson()
+    }
+
+    class WorkerRegistrationData {
+        +String username
+        +String password
+        +String namaLengkap
+        +String? email
+        +String? noTelepon
+        +bool isValid()
+        +Map toJson()
+    }
+
+    class ActivityLog {
+        +int id
+        +int userId
+        +String namaUser
+        +String action
+        +String? details
+        +DateTime timestamp
+        +String displayAction()
+        +ActivityLog fromJson(Map json)
+        +Map toJson()
+    }
+
+    class TransaksiDetail {
+        +Transaksi transaksi
+        +PaymentModel? payment
+        +List~DetailTransaksi~ items
+        +String displayPaymentMethod()
+        +String displayTotal()
+    }
+
     Transaksi "1" *-- "1..*" DetailTransaksi : memiliki
+    Transaksi "1" o-- "0..1" PaymentModel : dibayar dengan
     DetailTransaksi "1" *-- "0..4" String : mixItems
     DashboardOwnerData "1" *-- "1..*" StokBahan : berisi
     DashboardOwnerData "1" *-- "0..*" ProdukTerlaris : berisi
+    NotificationModel "1" -- "1" NotificationType : memiliki tipe
+    PaymentModel "1" -- "1" PaymentMethod : menggunakan metode
+    DamagedStockModel "1" -- "1" DamageReason : memiliki alasan
+    TransaksiDetail "1" *-- "1" Transaksi : berisi
+    TransaksiDetail "1" o-- "0..1" PaymentModel : memiliki
+    TransaksiDetail "1" *-- "1..*" DetailTransaksi : berisi
 ```
 
 ### 4.2 Repository Layer
@@ -827,16 +1009,18 @@ classDiagram
         <<interface>>
         +Future~List~StokBahan~~ getAllStok()
         +Future~void~ restock(Map~String,int~ items)
-        +Future~void~ catatStokRusak(Map~String,int~ items, String keterangan)
+        +Future~void~ catatStokRusak(Map~String,int~ items, DamageReason reason, String keterangan)
         +Future~List~RestockLog~~ getRestockLog()
-        +Future~List~StokRusak~~ getStokRusakLog()
+        +Future~List~DamagedStockModel~~ getStokRusakLog()
+        +Future~List~DamagedStockModel~~ getStokRusakByReason(DamageReason reason)
     }
 
     class TransaksiRepository {
         <<interface>>
-        +Future~Transaksi~ buatTransaksi(List~ItemTransaksi~ items)
+        +Future~Transaksi~ buatTransaksi(List~ItemTransaksi~ items, PaymentMethod paymentMethod)
         +Future~List~Transaksi~~ getTransaksiHariIni()
         +Future~List~Transaksi~~ getAllTransaksi(TransaksiFilter filter)
+        +Future~TransaksiDetail~ getTransaksiDetail(int transaksiId)
         +Future~Transaksi~ editTransaksi(int id, List~ItemTransaksi~ items)
         +Future~void~ batalTransaksi(int id)
     }
@@ -853,6 +1037,41 @@ classDiagram
         +Future~void~ updateHarga(int produkId, int hargaBaru)
     }
 
+    class NotificationRepository {
+        <<interface>>
+        +Future~List~NotificationModel~~ getAllNotifications(int userId)
+        +Future~List~NotificationModel~~ getUnreadNotifications(int userId)
+        +Future~void~ markAsRead(int notificationId)
+        +Future~void~ markAllAsRead(int userId)
+        +Future~void~ createNotification(NotificationModel notification)
+        +Future~int~ getUnreadCount(int userId)
+    }
+
+    class PaymentRepository {
+        <<interface>>
+        +Future~PaymentModel~ createPayment(int transaksiId, PaymentMethod method, int amount)
+        +Future~PaymentModel?~ getPaymentByTransaksi(int transaksiId)
+        +Future~List~PaymentModel~~ getPaymentHistory(DateTime startDate, DateTime endDate)
+        +Future~Map~PaymentMethod,int~~ getPaymentMethodStats()
+    }
+
+    class ProfileRepository {
+        <<interface>>
+        +Future~ProfileModel~ getProfile(int userId)
+        +Future~void~ updateProfile(int userId, Map~String,dynamic~ updates)
+        +Future~void~ updatePassword(int userId, String oldPassword, String newPassword)
+        +Future~void~ uploadProfilePhoto(int userId, File photo)
+        +Future~List~ActivityLog~~ getActivityLog(int userId)
+    }
+
+    class WorkerRepository {
+        <<interface>>
+        +Future~User~ registerWorker(WorkerRegistrationData data)
+        +Future~List~User~~ getAllWorkers()
+        +Future~void~ deactivateWorker(int workerId)
+        +Future~void~ activateWorker(int workerId)
+    }
+
     class AuthRepositoryImpl {
         -SupabaseClient _supabase
         -LocalStorage _localStorage
@@ -866,18 +1085,56 @@ classDiagram
         -SupabaseClient _supabase
         +Future~List~StokBahan~~ getAllStok()
         +Future~void~ restock(Map~String,int~ items)
-        +Future~void~ catatStokRusak(Map~String,int~ items, String keterangan)
+        +Future~void~ catatStokRusak(Map~String,int~ items, DamageReason reason, String keterangan)
         +Future~List~RestockLog~~ getRestockLog()
-        +Future~List~StokRusak~~ getStokRusakLog()
+        +Future~List~DamagedStockModel~~ getStokRusakLog()
+        +Future~List~DamagedStockModel~~ getStokRusakByReason(DamageReason reason)
     }
 
     class TransaksiRepositoryImpl {
         -SupabaseClient _supabase
-        +Future~Transaksi~ buatTransaksi(List~ItemTransaksi~ items)
+        +Future~Transaksi~ buatTransaksi(List~ItemTransaksi~ items, PaymentMethod paymentMethod)
         +Future~List~Transaksi~~ getTransaksiHariIni()
         +Future~List~Transaksi~~ getAllTransaksi(TransaksiFilter filter)
+        +Future~TransaksiDetail~ getTransaksiDetail(int transaksiId)
         +Future~Transaksi~ editTransaksi(int id, List~ItemTransaksi~ items)
         +Future~void~ batalTransaksi(int id)
+    }
+
+    class NotificationRepositoryImpl {
+        -SupabaseClient _supabase
+        +Future~List~NotificationModel~~ getAllNotifications(int userId)
+        +Future~List~NotificationModel~~ getUnreadNotifications(int userId)
+        +Future~void~ markAsRead(int notificationId)
+        +Future~void~ markAllAsRead(int userId)
+        +Future~void~ createNotification(NotificationModel notification)
+        +Future~int~ getUnreadCount(int userId)
+    }
+
+    class PaymentRepositoryImpl {
+        -SupabaseClient _supabase
+        +Future~PaymentModel~ createPayment(int transaksiId, PaymentMethod method, int amount)
+        +Future~PaymentModel?~ getPaymentByTransaksi(int transaksiId)
+        +Future~List~PaymentModel~~ getPaymentHistory(DateTime startDate, DateTime endDate)
+        +Future~Map~PaymentMethod,int~~ getPaymentMethodStats()
+    }
+
+    class ProfileRepositoryImpl {
+        -SupabaseClient _supabase
+        -StorageClient _storage
+        +Future~ProfileModel~ getProfile(int userId)
+        +Future~void~ updateProfile(int userId, Map~String,dynamic~ updates)
+        +Future~void~ updatePassword(int userId, String oldPassword, String newPassword)
+        +Future~void~ uploadProfilePhoto(int userId, File photo)
+        +Future~List~ActivityLog~~ getActivityLog(int userId)
+    }
+
+    class WorkerRepositoryImpl {
+        -SupabaseClient _supabase
+        +Future~User~ registerWorker(WorkerRegistrationData data)
+        +Future~List~User~~ getAllWorkers()
+        +Future~void~ deactivateWorker(int workerId)
+        +Future~void~ activateWorker(int workerId)
     }
 
     class SupabaseClientWrapper {
@@ -894,9 +1151,17 @@ classDiagram
     AuthRepository <|.. AuthRepositoryImpl : implements
     StokRepository <|.. StokRepositoryImpl : implements
     TransaksiRepository <|.. TransaksiRepositoryImpl : implements
+    NotificationRepository <|.. NotificationRepositoryImpl : implements
+    PaymentRepository <|.. PaymentRepositoryImpl : implements
+    ProfileRepository <|.. ProfileRepositoryImpl : implements
+    WorkerRepository <|.. WorkerRepositoryImpl : implements
     AuthRepositoryImpl --> SupabaseClientWrapper : uses
     StokRepositoryImpl --> SupabaseClientWrapper : uses
     TransaksiRepositoryImpl --> SupabaseClientWrapper : uses
+    NotificationRepositoryImpl --> SupabaseClientWrapper : uses
+    PaymentRepositoryImpl --> SupabaseClientWrapper : uses
+    ProfileRepositoryImpl --> SupabaseClientWrapper : uses
+    WorkerRepositoryImpl --> SupabaseClientWrapper : uses
 ```
 
 ### 4.3 Provider/Riverpod Layer
@@ -976,12 +1241,82 @@ classDiagram
         +Future~void~ refresh()
     }
 
+    class NotificationState {
+        +List~NotificationModel~ notifications
+        +int unreadCount
+        +bool isLoading
+        +String? errorMessage
+        +List~NotificationModel~ unreadNotifications()
+    }
+
+    class NotificationNotifier {
+        -NotificationRepository _repository
+        +NotificationState state
+        +Future~void~ loadNotifications()
+        +Future~void~ markAsRead(int notificationId)
+        +Future~void~ markAllAsRead()
+        +Future~void~ refresh()
+        +Stream~NotificationModel~ subscribeToNotifications()
+    }
+
+    class PaymentState {
+        +PaymentMethod selectedMethod
+        +bool isProcessing
+        +String? errorMessage
+        +Map~PaymentMethod,int~ methodStats
+    }
+
+    class PaymentNotifier {
+        -PaymentRepository _repository
+        +PaymentState state
+        +void selectPaymentMethod(PaymentMethod method)
+        +Future~PaymentModel~ processPayment(int transaksiId, int amount)
+        +Future~void~ loadPaymentStats()
+    }
+
+    class ProfileState {
+        +ProfileModel? profile
+        +bool isLoading
+        +bool isEditing
+        +String? errorMessage
+        +List~ActivityLog~ activityLogs
+    }
+
+    class ProfileNotifier {
+        -ProfileRepository _repository
+        +ProfileState state
+        +Future~void~ loadProfile(int userId)
+        +Future~void~ updateProfile(Map~String,dynamic~ updates)
+        +Future~void~ changePassword(String oldPassword, String newPassword)
+        +Future~void~ uploadPhoto(File photo)
+        +Future~void~ loadActivityLog()
+        +void toggleEditMode()
+    }
+
+    class WorkerRegistrationState {
+        +WorkerRegistrationData data
+        +bool isSubmitting
+        +String? errorMessage
+        +Map~String,String~ validationErrors
+    }
+
+    class WorkerRegistrationNotifier {
+        -WorkerRepository _repository
+        +WorkerRegistrationState state
+        +void updateField(String field, String value)
+        +Future~void~ submitRegistration()
+        +bool validateForm()
+    }
+
     AuthNotifier --> AuthState : manages
     StokNotifier --> StokState : manages
     TransaksiNotifier --> TransaksiState : manages
     KasirNotifier --> KasirState : manages
-
----
+    NotificationNotifier --> NotificationState : manages
+    PaymentNotifier --> PaymentState : manages
+    ProfileNotifier --> ProfileState : manages
+    WorkerRegistrationNotifier --> WorkerRegistrationState : manages
+```
 
 ## 5. Sequence Diagrams
 
@@ -1573,19 +1908,35 @@ class SupabaseClientWrapper {
 }
 ```
 
-#### GoRouter Configuration
+#### GoRouter Configuration (Updated Group 2)
 
 ```
 / (root)
-├── /login                    → LoginScreen
-├── /dashboard/pekerja        → DashboardPekerjaScreen (guard: isPekerja)
-│   ├── /kasir                → KasirScreen
-│   └── /riwayat              → RiwayatTransaksiScreen
-└── /dashboard/owner          → DashboardOwnerScreen (guard: isOwner)
-    ├── /monitoring           → MonitoringTransaksiScreen
-    ├── /restock              → RestockScreen
-    └── /stok-rusak           → StokRusakScreen
+├── /login                          → LoginScreen
+├── /register-worker                → RegisterWorkerScreen (NEW)
+├── /forgot-password                → ForgotPasswordScreen (NEW)
+│   └── /reset-password             → ResetPasswordScreen (NEW)
+├── /notifications                  → NotificationScreen (NEW - Shared)
+├── /profile                        → ProfileScreen (NEW - Shared)
+├── /dashboard/pekerja              → DashboardPekerjaScreen (guard: isPekerja)
+│   ├── /kasir                      → KasirScreen
+│   │   ├── /payment-method         → PaymentMethodScreen (NEW)
+│   │   └── /transaction-success    → TransactionSuccessScreen (NEW)
+│   └── /riwayat                    → RiwayatTransaksiScreen
+└── /dashboard/owner                → DashboardOwnerScreen (guard: isOwner)
+    ├── /monitoring                 → MonitoringTransaksiScreen
+    │   └── /detail/:id             → TransactionDetailScreen (NEW)
+    ├── /restock                    → RestockScreen
+    ├── /stok-rusak                 → StokRusakScreen
+    │   └── /riwayat                → DamagedStockHistoryScreen (NEW)
+    └── /manajemen-produk           → ManajemenProdukScreen
 ```
+
+**Perubahan Navigasi Group 2:**
+- **Auth Flow**: Tambah register worker, forgot password, reset password
+- **Shared**: Tambah notifications dan profile (accessible dari header icon)
+- **Worker Flow**: Tambah payment method dan transaction success dalam kasir flow
+- **Owner Flow**: Tambah transaction detail dan damaged stock history
 
 **Auth Guard Implementation**:
 ```dart
@@ -1618,22 +1969,52 @@ abstract class AuthRepository {
   Future<void> logout();
   Future<User?> getCurrentUser();
   Future<bool> isLoggedIn();
+  Future<void> registerWorker(WorkerRegistrationData data); // NEW
+  Future<void> sendPasswordResetEmail(String email); // NEW
+  Future<void> resetPassword(String token, String newPassword); // NEW
 }
 
 abstract class StokRepository {
   Future<List<StokBahan>> getAllStok();
   Future<void> restock(Map<String, int> items);
-  Future<void> catatStokRusak(Map<String, int> items, {String? keterangan});
+  Future<void> catatStokRusak(Map<String, int> items, {String? keterangan, DamageReason? alasan}); // UPDATED
   Future<List<RestockLog>> getRestockLog();
   Future<List<StokRusak>> getStokRusakLog();
+  Future<int> getTotalRusakBulanIni(); // NEW
 }
 
 abstract class TransaksiRepository {
-  Future<Transaksi> buatTransaksi(List<ItemTransaksi> items);
+  Future<Transaksi> buatTransaksi(List<ItemTransaksi> items, PaymentMethod metode); // UPDATED
   Future<List<Transaksi>> getTransaksiHariIni();
   Future<List<Transaksi>> getAllTransaksi(TransaksiFilter filter);
   Future<Transaksi> editTransaksi(int id, List<ItemTransaksi> items);
   Future<void> batalTransaksi(int id);
+  Future<Transaksi> getTransaksiDetail(int id); // NEW
+  Future<void> hapusTransaksi(int id); // NEW
+}
+
+abstract class NotificationRepository {
+  Future<List<NotificationModel>> getNotifications();
+  Future<void> markAsRead(int notificationId);
+  Future<void> markAllAsRead();
+  Future<int> getUnreadCount();
+  Stream<NotificationModel> watchNotifications(); // Realtime
+}
+
+abstract class ProfileRepository {
+  Future<User> getProfile();
+  Future<void> updateProfile(ProfileUpdateData data);
+  Future<void> changePassword(String oldPassword, String newPassword);
+  Future<void> updateNotificationSettings(bool enabled);
+  Future<void> updateLanguage(String languageCode);
+  Future<List<ActivityLog>> getRecentActivities();
+}
+
+abstract class ProdukRepository {
+  Future<List<Produk>> getAllProduk();
+  Future<void> updateHarga(int produkId, int hargaBaru);
+  Future<void> tambahProduk(ProdukCreateData data); // NEW
+  Future<void> hapusProduk(int produkId); // NEW
 }
 ```
 
@@ -1726,17 +2107,187 @@ class TransaksiFilter {
 }
 ```
 
-### 7.3 Aturan Pengurangan Stok
+### 7.3 Model Data Baru (Group 2)
+
+#### NotificationModel
+
+```dart
+class NotificationModel {
+  final int id;
+  final String userId;
+  final String tipe;
+  final String judul;
+  final String pesan;
+  final bool isRead;
+  final DateTime createdAt;
+
+  bool get isStokKritis => tipe == 'stok_kritis';
+  bool get isLaporanBulanan => tipe == 'laporan_bulanan';
+  
+  String get timeAgo {
+    final now = DateTime.now();
+    final difference = now.difference(createdAt);
+    
+    if (difference.inMinutes < 60) {
+      return '${difference.inMinutes}m ago';
+    } else if (difference.inHours < 24) {
+      return '${difference.inHours}h ago';
+    } else {
+      return '${difference.inDays}d ago';
+    }
+  }
+
+  NotificationModel.fromJson(Map<String, dynamic> json)
+    : id = json['id'],
+      userId = json['user_id'],
+      tipe = json['tipe'],
+      judul = json['judul'],
+      pesan = json['pesan'],
+      isRead = json['is_read'] ?? false,
+      createdAt = DateTime.parse(json['created_at']);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'tipe': tipe,
+    'judul': judul,
+    'pesan': pesan,
+    'is_read': isRead,
+    'created_at': createdAt.toIso8601String(),
+  };
+}
+```
+
+#### PaymentModel
+
+```dart
+enum PaymentMethod {
+  tunai('tunai', 'Tunai (Cash)', 'Bayar langsung di kasir'),
+  qris('qris', 'QRIS', 'Scan QR untuk pembayaran');
+
+  const PaymentMethod(this.value, this.displayName, this.description);
+  
+  final String value;
+  final String displayName;
+  final String description;
+}
+
+class PaymentModel {
+  final int id;
+  final int transaksiId;
+  final PaymentMethod metode;
+  final DateTime createdAt;
+
+  PaymentModel({
+    required this.id,
+    required this.transaksiId,
+    required this.metode,
+    required this.createdAt,
+  });
+
+  PaymentModel.fromJson(Map<String, dynamic> json)
+    : id = json['id'],
+      transaksiId = json['transaksi_id'],
+      metode = PaymentMethod.values.firstWhere(
+        (e) => e.value == json['metode'],
+        orElse: () => PaymentMethod.tunai,
+      ),
+      createdAt = DateTime.parse(json['created_at']);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'transaksi_id': transaksiId,
+    'metode': metode.value,
+    'created_at': createdAt.toIso8601String(),
+  };
+}
+```
+
+#### DamagedStockModel (Updated)
+
+```dart
+enum DamageReason {
+  pecahRusak('pecah_rusak', 'Pecah/Rusak'),
+  kadaluarsa('kadaluarsa', 'Kadaluarsa'),
+  kontaminasi('kontaminasi', 'Kontaminasi');
+
+  const DamageReason(this.value, this.displayName);
+  
+  final String value;
+  final String displayName;
+}
+
+class DamagedStockModel {
+  final int id;
+  final String userId;
+  final String namaOwner;
+  final String namaBahan;
+  final int jumlahRusak;
+  final int stokSebelum;
+  final int stokSesudah;
+  final DamageReason? alasanKerusakan;
+  final String? keterangan;
+  final DateTime createdAt;
+
+  // Calculated properties
+  int get totalRusakRupiah => jumlahRusak * _getHargaPerPcs(namaBahan);
+  
+  static int _getHargaPerPcs(String namaBahan) {
+    // Estimasi harga per pcs berdasarkan harga produk
+    switch (namaBahan) {
+      case 'ayam_ori': return 3750; // 15000/4
+      case 'ayam_udang': return 4000; // 16000/4
+      case 'smokebeef': return 4000;
+      case 'keju': return 4000;
+      case 'nori': return 4000;
+      case 'lumpia': return 4000;
+      default: return 4000;
+    }
+  }
+
+  DamagedStockModel.fromJson(Map<String, dynamic> json)
+    : id = json['id'],
+      userId = json['user_id'],
+      namaOwner = json['nama_owner'] ?? '',
+      namaBahan = json['nama_bahan'],
+      jumlahRusak = json['jumlah_rusak'],
+      stokSebelum = json['stok_sebelum'],
+      stokSesudah = json['stok_sesudah'],
+      alasanKerusakan = json['alasan_kerusakan'] != null
+        ? DamageReason.values.firstWhere(
+            (e) => e.value == json['alasan_kerusakan'],
+            orElse: () => DamageReason.pecahRusak,
+          )
+        : null,
+      keterangan = json['keterangan'],
+      createdAt = DateTime.parse(json['created_at']);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'nama_bahan': namaBahan,
+    'jumlah_rusak': jumlahRusak,
+    'stok_sebelum': stokSebelum,
+    'stok_sesudah': stokSesudah,
+    'alasan_kerusakan': alasanKerusakan?.value,
+    'keterangan': keterangan,
+    'created_at': createdAt.toIso8601String(),
+  };
+}
+```
+
+### 7.4 Aturan Pengurangan Stok (Updated)
 
 | Tipe Produk | Varian | Pengurangan per Porsi |
 |---|---|---|
 | Kukus Kecil | Non-Mix | 4 pcs bahan sesuai varian |
 | Kukus Besar | Non-Mix | 4 pcs bahan sesuai varian |
 | Mentai | Non-Mix | 6 pcs bahan sesuai varian |
+| Bakar | Saus BBQ | 4 pcs bahan saus_bbq |
 | Kukus Kecil | Mix | 1 pcs × 4 bahan yang dipilih |
 | Kukus Besar | Mix | 1 pcs × 4 bahan yang dipilih |
 
-**Mapping Varian ke Bahan Baku:**
+**Mapping Varian ke Bahan Baku (Updated):**
 
 | Varian | Bahan Baku |
 |---|---|
@@ -1746,6 +2297,7 @@ class TransaksiFilter {
 | keju | keju |
 | nori | nori |
 | lumpia | lumpia |
+| saus_bbq | saus_bbq |
 | mix | (ditentukan oleh mix_items) |
 
 ---
@@ -2736,67 +3288,482 @@ class StokCard extends StatelessWidget {
 │ │ 11:00 • AKTIF               │ │
 │ │ Kukus Kecil Ayam Udang x2   │ │
 │ │ Kukus Kecil Mix x1          │ │
-│ │ Total: Rp 48.000            │ │
-│ │ [EDIT]          [BATAL]     │ │
+---
+
+### 9.7 Screen Baru Group 2
+
+#### 9.7.1 Registrasi Pekerja Baru (Owner)
+
+```
+┌─────────────────────────────────┐
+│ ← Registrasi Pekerja Baru       │
+├─────────────────────────────────┤
+│ ┌─────────────────────────────┐ │
+│ │ Nama Lengkap                │ │
 │ └─────────────────────────────┘ │
 │ ┌─────────────────────────────┐ │
-│ │ 10:30 • DIBATALKAN          │ │
-│ │ Mentai Ayam Ori x1          │ │
-│ │ Total: Rp 30.000            │ │
-│ │ (tidak ada tombol aksi)     │ │
+│ │ +62 [Nomor HP]              │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Email                       │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Buat Password               │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Konfirmasi Password         │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ ⚠️ Password minimal 8 karakter  │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │     DAFTARKAN PEKERJA       │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ 💡 Pastikan data yang dimasukkan│
+│    sudah benar                  │
+└─────────────────────────────────┘
+```
+
+#### 9.7.2 Lupa Password (Shared)
+
+**Step 1 - Input Email:**
+```
+┌─────────────────────────────────┐
+│ ← Lupa Password                 │
+├─────────────────────────────────┤
+│ Masukkan email terdaftar untuk  │
+│ menerima tautan pemulihan       │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │ Email                       │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │   KIRIM TAUTAN PEMULIHAN    │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+**Step 2 - Reset Password:**
+```
+┌─────────────────────────────────┐
+│ ← Atur Ulang Kata Sandi         │
+├─────────────────────────────────┤
+│ ┌─────────────────────────────┐ │
+│ │ Password Baru               │ │
+│ └─────────────────────────────┘ │
+│ Kekuatan: Sedang 🟡🟡⚪⚪      │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │ Konfirmasi Password         │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │     SIMPAN KATA SANDI       │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+#### 9.7.3 Notifikasi (Shared)
+
+```
+┌─────────────────────────────────┐
+│ ← Notifikasi            [🔔 3]  │
+├─────────────────────────────────┤
+│ TODAY                           │
+│ ┌─────────────────────────────┐ │
+│ │ 🔴 Stok Kritis              │ │
+│ │ Nori tinggal 12 pcs         │ │
+│ │ 2m ago                      │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ 📊 Laporan Bulanan Siap     │ │
+│ │ Laporan April 2026 tersedia │ │
+│ │ 1h ago                      │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ YESTERDAY                       │
+│ ┌─────────────────────────────┐ │
+│ │ 🛒 Pesanan Baru Masuk       │ │
+│ │ 5 pesanan menunggu          │ │
+│ │ Yesterday 15:30             │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ No more notifications for today │
+└─────────────────────────────────┘
+```
+
+#### 9.7.4 Pengaturan Profil & Keamanan (Shared)
+
+```
+┌─────────────────────────────────┐
+│ ← Pengaturan Profil             │
+├─────────────────────────────────┤
+│ INFORMASI PROFIL                │
+│ Nama: Siti Rahayu               │
+│ ID Pekerja: PK001               │
+│ Email: siti@pandapurchasing.com │
+├─────────────────────────────────┤
+│ KEAMANAN                        │
+│ ┌─────────────────────────────┐ │
+│ │ Ubah Password               │ │
+│ └─────────────────────────────┘ │
+│ 💡 Tips: Gunakan kombinasi      │
+│    huruf, angka, dan simbol     │
+├─────────────────────────────────┤
+│ PREFERENSI                      │
+│ Notifikasi Pesanan    [🔘 ON]  │
+│ Bahasa: Indonesia        [▼]   │
+├─────────────────────────────────┤
+│ RIWAYAT AKTIVITAS               │
+│ Login terakhir: 10:30 WIB       │
+│ Transaksi terakhir: 09:45 WIB   │
+├─────────────────────────────────┤
+│ ┌─────────────────────────────┐ │
+│ │        KELUAR SESI          │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+#### 9.7.5 Detail Transaksi (Owner)
+
+```
+┌─────────────────────────────────┐
+│ ← Detail Transaksi #0045        │
+├─────────────────────────────────┤
+│ ID Transaksi: #0045             │
+│ Tanggal: 15 Apr 2026, 11:00    │
+│ Pekerja: Siti Rahayu            │
+├─────────────────────────────────┤
+│ DAFTAR ITEM                     │
+│ ┌─────────────────────────────┐ │
+│ │ Kukus Kecil Ayam Udang  x2  │ │
+│ │ @ Rp 16.000 = Rp 32.000     │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Kukus Kecil Mix         x1  │ │
+│ │ @ Rp 16.000 = Rp 16.000     │ │
+│ │ Mix: Ayam Udang, Smokebeef, │ │
+│ │      Keju, Nori             │ │
+│ └─────────────────────────────┘ │
+├─────────────────────────────────┤
+│ TOTAL TAGIHAN: Rp 48.000        │
+├─────────────────────────────────┤
+│ ┌─────────────────────────────┐ │
+│ │ ⚠️  HAPUS TRANSAKSI         │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+#### 9.7.6 Riwayat Stok Rusak (Owner)
+
+```
+┌─────────────────────────────────┐
+│ ← Riwayat Stok Rusak            │
+├─────────────────────────────────┤
+│ TOTAL RUSAK BULAN INI           │
+│ Rp 125.000                      │
+├─────────────────────────────────┤
+│ HARI INI                        │
+│ ┌─────────────────────────────┐ │
+│ │ Nori - 10 pcs               │ │
+│ │ Alasan: Kadaluarsa          │ │
+│ │ 09:00 WIB                   │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ SELASA, 14 APR                  │
+│ ┌─────────────────────────────┐ │
+│ │ Lumpia - 5 pcs              │ │
+│ │ Alasan: Pecah/Rusak         │ │
+│ │ 16:00 WIB                   │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ SENIN, 13 APR                   │
+│ ┌─────────────────────────────┐ │
+│ │ Keju - 8 pcs                │ │
+│ │ Alasan: Kontaminasi         │ │
+│ │ 14:30 WIB                   │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+#### 9.7.7 Pilih Metode Pembayaran (Worker)
+
+```
+┌─────────────────────────────────┐
+│ ← Pilih Metode Pembayaran       │
+├─────────────────────────────────┤
+│ Total Tagihan: Rp 48.000        │
+├─────────────────────────────────┤
+│ ┌─────────────────────────────┐ │
+│ │ 💵 TUNAI (CASH)             │ │
+│ │ Bayar langsung di kasir     │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │ 📱 QRIS                     │ │
+│ │ Scan QR untuk pembayaran    │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+#### 9.7.8 Transaksi Berhasil (Worker)
+
+```
+┌─────────────────────────────────┐
+│           ✅ BERHASIL           │
+├─────────────────────────────────┤
+│ Pembayaran telah diterima       │
+│                                 │
+│ Total Pembayaran: Rp 48.000     │
+│ ID Transaksi: #0045             │
+│ Metode: Tunai (Cash)            │
+│ Waktu: 15 Apr 2026, 11:00 WIB   │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │      KEMBALI KE KASIR       │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+#### 9.7.9 Bakar Series - Produk Baru (Shared)
+
+**Tambahan di Kasir Screen:**
+```
+┌─────────────────────────────────┐
+│ PILIH TIPE PRODUK               │
+│ ┌──────────┐ ┌──────────┐      │
+│ │Kukus Kecil│ │Kukus Besar│     │
+│ └──────────┘ └──────────┘      │
+│ ┌──────────┐ ┌──────────┐      │
+│ │  Mentai  │ │  Bakar   │      │
+│ └──────────┘ └──────────┘      │
+├─────────────────────────────────┤
+│ PILIH VARIAN (Bakar)            │
+│ ┌─────────────────────────────┐ │
+│ │        Saus BBQ             │ │
+│ │      Rp 18.000              │ │
 │ └─────────────────────────────┘ │
 └─────────────────────────────────┘
 ```
 
 ---
 
-### 9.5 Dashboard Owner
+### 9.8 Screen yang Diubah Group 2
+
+#### 9.8.1 Login Screen (Updated)
 
 ```
 ┌─────────────────────────────────┐
-│ 🐼 Panda Purchasing    [Logout] │
-│ Dashboard Owner                 │
+│                                 │
+│         🐼 Panda Purchasing     │
+│         [Logo Aplikasi]         │
+│                                 │
+│  ┌─────────────────────────┐   │
+│  │  Username               │   │
+│  └─────────────────────────┘   │
+│                                 │
+│  ┌─────────────────────────┐   │
+│  │  Password          👁   │   │
+│  └─────────────────────────┘   │
+│                                 │
+│  [Lupa kata sandi?]             │
+│                                 │
+│  ┌─────────────────────────┐   │
+│  │       MASUK             │   │
+│  └─────────────────────────┘   │
+│                                 │
+│  [Belum Punya Akun? Buat Akun]  │
+│                                 │
+│  [Pesan error jika ada]         │
+└─────────────────────────────────┘
+```
+
+**Perubahan:**
+- Tambah link "Lupa kata sandi?" → ke Lupa Password
+- Tambah link "Belum Punya Akun? Buat Akun" → ke Registrasi Pekerja
+
+#### 9.8.2 Restock Screen (Updated)
+
+```
+┌─────────────────────────────────┐
+│ ← Restock Bahan Baku            │
 ├─────────────────────────────────┤
-│ ⚠️ STOK KRITIS: Nori (12 pcs)  │
+│ STOK SAAT INI                   │
+│ Ayam Ori: 45 pcs | Keju: 32 pcs│
+│ Nori: 12 pcs | Lumpia: 28 pcs  │
 ├─────────────────────────────────┤
-│ RINGKASAN HARI INI              │
-│ ┌──────────────┐ ┌───────────┐ │
-│ │ Rp 450.000   │ │ 28 Transaksi│ │
-│ │ Pendapatan   │ │           │ │
-│ └──────────────┘ └───────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ 🔍 Cari bahan...            │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ PILIH BAHAN                     │
+│ ☐ Ayam Original                 │
+│ ☑ Ayam Udang                    │
+│ ☐ Smokebeef                     │
+│ ☑ Keju                          │
+│                                 │
+│ DAFTAR RESTOCK                  │
+│ ┌─────────────────────────────┐ │
+│ │ Ayam Udang: 50 Pcs          │ │
+│ │ Keju: 30 Porsi              │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │       SIMPAN RESTOCK        │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+**Perubahan:**
+- Alur baru: Search → Pilih satuan → Konfirmasi
+- Tambah section "Stok Saat Ini"
+- Bottom sheet konfirmasi sebelum simpan
+
+#### 9.8.3 Input Stok Rusak (Refactored)
+
+```
+┌─────────────────────────────────┐
+│ ← Input Stok Rusak              │
 ├─────────────────────────────────┤
-│ PRODUK TERLARIS                 │
-│ 1. Kukus Kecil Ayam Udang  15x │
-│ 2. Kukus Besar Mix         12x │
-│ 3. Mentai Smokebeef         8x │
+│ PILIH BAHAN RUSAK               │
+│ ☑ Nori (tersedia: 12 pcs)      │
+│   ┌───────────────────────────┐ │
+│   │ Jumlah: [10] pcs          │ │
+│   │ Alasan: [Kadaluarsa ▼]    │ │
+│   │ Deskripsi: Nori basi...   │ │
+│   └───────────────────────────┘ │
+│                                 │
+│ ☐ Keju (tersedia: 32 pcs)      │
+│ ☐ Lumpia (tersedia: 28 pcs)    │
+│                                 │
+│ ☑ Tambah Baru (Luar Menu)      │
+│   ┌───────────────────────────┐ │
+│   │ Nama: Saus Sambal         │ │
+│   │ Jumlah: [5] botol         │ │
+│   │ Alasan: [Pecah/Rusak ▼]   │ │
+│   └───────────────────────────┘ │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │     SIMPAN STOK RUSAK       │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+**Perubahan:**
+- Checkbox untuk aktifkan item
+- Pilih alasan kerusakan (Pecah/Rusak, Kadaluarsa, Kontaminasi)
+- Opsi "Tambah Baru (Luar Menu)"
+- Deskripsi opsional per item
+
+#### 9.8.4 Manajemen Produk (Updated)
+
+```
+┌─────────────────────────────────┐
+│ ← Manajemen Produk              │
+├─────────────────────────────────┤
+│ ┌─────────────────────────────┐ │
+│ │      + TAMBAH PRODUK        │ │
+│ └─────────────────────────────┘ │
+├─────────────────────────────────┤
+│ DAFTAR PRODUK                   │
+│ ┌─────────────────────────────┐ │
+│ │ Kukus Kecil Ayam Ori        │ │
+│ │ Rp 15.000    [Edit] [Hapus] │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Bakar Saus BBQ              │ │
+│ │ Rp 18.000    [Edit] [Hapus] │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │     SIMPAN PERUBAHAN        │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+**Form Tambah Produk:**
+```
+┌─────────────────────────────────┐
+│ ← Tambah Produk Baru            │
+├─────────────────────────────────┤
+│ ┌─────────────────────────────┐ │
+│ │ Nama Produk                 │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Informasi                   │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Harga Jual                  │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ ┌─────────────────────────────┐ │
+│ │       SIMPAN PRODUK         │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┘
+```
+
+#### 9.8.5 Alur Kasir Worker (Extended)
+
+**Alur Baru (5 Step):**
+1. Pilih Produk → Keranjang
+2. Konfirmasi Transaksi
+3. **[BARU]** Pilih Metode Pembayaran
+4. **[BARU]** Transaksi Berhasil
+5. Kembali ke Kasir
+
+**Ringkasan Keranjang (Improved):**
+```
+┌─────────────────────────────────┐
+│ KERANJANG (2 item)              │
+│ ┌─────────────────────────────┐ │
+│ │ Kukus Kecil Ayam Udang  x2  │ │
+│ │ 2 porsi × Rp 16.000         │ │
+│ │ Subtotal: Rp 32.000         │ │
+│ └─────────────────────────────┘ │
+│ ┌─────────────────────────────┐ │
+│ │ Kukus Kecil Mix         x1  │ │
+│ │ 1 porsi × Rp 16.000         │ │
+│ │ Mix: Ayam Udang, Smokebeef, │ │
+│ │      Keju, Nori             │ │
+│ │ Subtotal: Rp 16.000         │ │
+│ └─────────────────────────────┘ │
+│                                 │
+│ TOTAL: Rp 48.000                │
+└─────────────────────────────────┘
+```
+
+#### 9.8.6 Worker Dashboard (Enhanced)
+
+```
+┌─────────────────────────────────┐
+│ 🐼 Panda Purchasing  [🔔3][👤] │
+│ Selamat datang, Siti Rahayu     │
+├─────────────────────────────────┤
+│ ALERTS TERBARU                  │
+│ ┌─────────────────────────────┐ │
+│ │ 🔴 Stok Nori kritis (2m ago)│ │
+│ │ 📦 Restock selesai (1h ago) │ │
+│ │ 🧹 Jadwal kebersihan (3h ago│ │
+│ └─────────────────────────────┘ │
 ├─────────────────────────────────┤
 │ STOK BAHAN BAKU                 │
-│ 🟢 Ayam Original    45 pcs     │
-│ 🔴 Nori             12 pcs     │
-│ ... (semua bahan)               │
+│ ┌─────────────────────────────┐ │
+│ │ 🟢 Ayam Original    45 pcs  │ │
+│ │ 🔴 Nori             12 pcs  │ │
+│ │ 🟢 Dimsum Bakaran   25 pcs  │ │
+│ └─────────────────────────────┘ │
 ├─────────────────────────────────┤
-│ [MONITORING] [RESTOCK] [RUSAK]  │
+│ [KASIR]          [RIWAYAT]      │
 └─────────────────────────────────┘
 ```
 
----
-
-### 9.6 Monitoring Transaksi Owner
-
-```
-┌─────────────────────────────────┐
-│ ← Monitoring Transaksi          │
-├─────────────────────────────────┤
-│ Filter:                         │
-│ Pekerja: [Semua ▼]             │
-│ Dari: [15/01/2024] s/d [15/01] │
-│ Status: [Semua ▼]  [TERAPKAN]  │
-├─────────────────────────────────┤
-│ 28 transaksi ditemukan          │
-├─────────────────────────────────┤
-│ ┌─────────────────────────────┐ │
-│ │ 11:00 • Siti Rahayu • AKTIF │ │
-│ │ Kukus Kecil Ayam Udang x2   │ │
+**Perubahan:**
+- Tambah icon notifikasi [🔔] dan profil [👤] di header
+- Section "Alerts Terbaru" dengan timestamp
+- Produk Dimsum Bakaran di daftar stok
+- Alert real-time untuk stok kritis
 │ │ Total: Rp 48.000            │ │
 │ └─────────────────────────────┘ │
 │ ┌─────────────────────────────┐ │
@@ -2896,11 +3863,15 @@ graph TD
         TN[transaksiProvider\nTransaksiNotifier]
         KN[kasirProvider\nKasirNotifier]
         DON[dashboardOwnerProvider\nDashboardOwnerNotifier]
+        NN[notificationProvider\nNotificationNotifier]
+        PN[paymentProvider\nPaymentNotifier]
+        PFN[profileProvider\nProfileNotifier]
     end
 
     subgraph "Derived Providers"
         SKP[stokKritisProvider\nList StokBahan kritis]
         URP[userRoleProvider\nString role]
+        UNP[unreadNotificationProvider\nint count]
     end
 
     AP --> AR
@@ -2915,9 +3886,78 @@ graph TD
     TR --> TN
     TR --> KN
     DR --> DON
+    AR --> NN
+    TR --> PN
+    AR --> PFN
 
     AN --> URP
     SN --> SKP
+    NN --> UNP
+```
+
+### 10.1.1 Provider Baru Group 2
+
+#### NotificationProvider
+
+```dart
+final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
+  return NotificationRepositoryImpl(ref.watch(supabaseClientProvider));
+});
+
+final notificationProvider = StateNotifierProvider<NotificationNotifier, NotificationState>((ref) {
+  return NotificationNotifier(ref.watch(notificationRepositoryProvider));
+});
+
+final unreadNotificationProvider = Provider<int>((ref) {
+  final state = ref.watch(notificationProvider);
+  return state.notifications.where((n) => !n.isRead).length;
+});
+```
+
+#### PaymentProvider
+
+```dart
+final paymentProvider = StateNotifierProvider<PaymentNotifier, PaymentState>((ref) {
+  return PaymentNotifier(ref.watch(transaksiRepositoryProvider));
+});
+
+class PaymentState {
+  final PaymentMethod? selectedMethod;
+  final bool isProcessing;
+  final String? errorMessage;
+  
+  const PaymentState({
+    this.selectedMethod,
+    this.isProcessing = false,
+    this.errorMessage,
+  });
+}
+```
+
+#### ProfileProvider
+
+```dart
+final profileProvider = StateNotifierProvider<ProfileNotifier, ProfileState>((ref) {
+  return ProfileNotifier(
+    ref.watch(authRepositoryProvider),
+    ref.watch(localStorageProvider),
+  );
+});
+
+class ProfileState {
+  final User? user;
+  final bool notificationEnabled;
+  final String language;
+  final List<ActivityLog> recentActivities;
+  
+  const ProfileState({
+    this.user,
+    this.notificationEnabled = true,
+    this.language = 'id',
+    this.recentActivities = const [],
+  });
+}
+```
 ```
 
 ### 10.2 State Definitions
@@ -3396,3 +4436,394 @@ test('Batal transaksi mengembalikan stok ke nilai semula', () {
 | Repository (dengan mock API) | 80% |
 | UI Widgets | 70% |
 | Integration Tests | Semua happy path + error path utama |
+
+
+---
+
+## 14. Catatan Teknis Group 2 untuk Tim Frontend
+
+### 14.1 Model Baru yang Perlu Dibuat
+
+Berdasarkan perubahan UI Group 2, berikut komponen dan provider baru yang perlu dibuat:
+
+#### Model Baru
+
+```dart
+// lib/features/auth/domain/models/worker_registration_data.dart
+class WorkerRegistrationData {
+  final String namaLengkap;
+  final String nomorHp;
+  final String email;
+  final String password;
+  final String confirmPassword;
+}
+
+// lib/features/notification/domain/models/notification_model.dart
+class NotificationModel {
+  final int id;
+  final String userId;
+  final String tipe; // stok_kritis, laporan_bulanan, pembaruan_sistem, etc.
+  final String judul;
+  final String pesan;
+  final bool isRead;
+  final DateTime createdAt;
+  
+  String get timeAgo; // "2m ago", "1h ago", "3h ago"
+}
+
+// lib/features/stok/domain/models/damaged_stock_model.dart
+enum DamageReason {
+  pecahRusak('pecah_rusak', 'Pecah/Rusak'),
+  kadaluarsa('kadaluarsa', 'Kadaluarsa'),
+  kontaminasi('kontaminasi', 'Kontaminasi');
+}
+
+class DamagedStockModel {
+  final int id;
+  final String userId;
+  final String namaBahan;
+  final int jumlahRusak;
+  final DamageReason? alasanKerusakan;
+  final String? keterangan;
+  final DateTime createdAt;
+}
+
+// lib/features/kasir/domain/models/payment_model.dart
+enum PaymentMethod {
+  tunai('tunai', 'Tunai (Cash)', 'Bayar langsung di kasir'),
+  qris('qris', 'QRIS', 'Scan QR untuk pembayaran');
+}
+
+class PaymentModel {
+  final int id;
+  final int transaksiId;
+  final PaymentMethod metode;
+  final DateTime createdAt;
+}
+
+// lib/features/profile/domain/models/activity_log.dart
+class ActivityLog {
+  final String action;
+  final DateTime timestamp;
+  final String description;
+}
+```
+
+### 14.2 Provider Baru (Riverpod)
+
+```dart
+// lib/features/notification/presentation/providers/notification_provider.dart
+final notificationProvider = StateNotifierProvider<NotificationNotifier, NotificationState>((ref) {
+  return NotificationNotifier(ref.watch(notificationRepositoryProvider));
+});
+
+final unreadNotificationCountProvider = Provider<int>((ref) {
+  final state = ref.watch(notificationProvider);
+  return state.notifications.where((n) => !n.isRead).length;
+});
+
+// lib/features/kasir/presentation/providers/payment_provider.dart
+final paymentProvider = StateNotifierProvider<PaymentNotifier, PaymentState>((ref) {
+  return PaymentNotifier(ref.watch(transaksiRepositoryProvider));
+});
+
+// lib/features/profile/presentation/providers/profile_provider.dart
+final profileProvider = StateNotifierProvider<ProfileNotifier, ProfileState>((ref) {
+  return ProfileNotifier(
+    ref.watch(authRepositoryProvider),
+    ref.watch(localStorageProvider),
+  );
+});
+```
+
+### 14.3 Screen Baru (Flutter)
+
+Struktur folder yang perlu dibuat:
+
+```
+lib/
+├── features/
+│   ├── auth/
+│   │   ├── presentation/
+│   │   │   ├── screens/
+│   │   │   │   ├── register_worker_screen.dart (NEW)
+│   │   │   │   ├── forgot_password_screen.dart (NEW)
+│   │   │   │   └── reset_password_screen.dart (NEW)
+│   │   │   └── widgets/
+│   │   │       └── password_strength_indicator.dart (NEW)
+│   ├── notification/
+│   │   ├── data/
+│   │   │   └── repositories/
+│   │   │       └── notification_repository_impl.dart (NEW)
+│   │   ├── domain/
+│   │   │   ├── models/
+│   │   │   │   └── notification_model.dart (NEW)
+│   │   │   └── repositories/
+│   │   │       └── notification_repository.dart (NEW)
+│   │   └── presentation/
+│   │       ├── screens/
+│   │       │   └── notification_screen.dart (NEW)
+│   │       ├── widgets/
+│   │       │   └── notification_card.dart (NEW)
+│   │       └── providers/
+│   │           └── notification_provider.dart (NEW)
+│   ├── profile/
+│   │   ├── presentation/
+│   │   │   ├── screens/
+│   │   │   │   └── profile_screen.dart (NEW)
+│   │   │   └── widgets/
+│   │   │       ├── profile_info_section.dart (NEW)
+│   │   │       ├── security_section.dart (NEW)
+│   │   │       └── preferences_section.dart (NEW)
+│   ├── transaksi/
+│   │   ├── presentation/
+│   │   │   ├── screens/
+│   │   │   │   └── transaction_detail_screen.dart (NEW - Owner)
+│   ├── stok/
+│   │   ├── presentation/
+│   │   │   ├── screens/
+│   │   │   │   └── damaged_stock_history_screen.dart (NEW - Owner)
+│   │   │   └── widgets/
+│   │   │       └── damage_reason_selector.dart (NEW)
+│   └── kasir/
+│       ├── presentation/
+│       │   ├── screens/
+│       │   │   ├── payment_method_screen.dart (NEW - Worker)
+│       │   │   └── transaction_success_screen.dart (NEW - Worker)
+│       │   └── widgets/
+│       │       └── payment_method_card.dart (NEW)
+```
+
+### 14.4 Perubahan pada Screen Existing
+
+#### Login Screen
+- **File**: `lib/features/auth/presentation/screens/login_screen.dart`
+- **Perubahan**: 
+  - Tambah link "Lupa kata sandi?" → navigasi ke `/forgot-password`
+  - Tambah link "Belum Punya Akun? Buat Akun" → navigasi ke `/register-worker`
+
+#### Restock Screen
+- **File**: `lib/features/stok/presentation/screens/restock_screen.dart`
+- **Perubahan**:
+  - Ubah alur input: search bar → pilih satuan → konfirmasi bottom sheet
+  - Tambah section "Stok Saat Ini"
+  - Tambah bottom sheet konfirmasi sebelum simpan
+
+#### Input Stok Rusak Screen
+- **File**: `lib/features/stok/presentation/screens/input_stok_rusak_screen.dart`
+- **Perubahan**:
+  - Refactor total: checkbox untuk aktifkan item
+  - Tambah dropdown pilih alasan kerusakan
+  - Tambah opsi "Tambah Baru (Luar Menu)"
+  - Tambah field deskripsi opsional per item
+
+#### Manajemen Produk Screen
+- **File**: `lib/features/produk/presentation/screens/manajemen_produk_screen.dart`
+- **Perubahan**:
+  - Tambah tombol "Tambah Produk" dengan form lengkap
+  - Tambah tombol "Hapus Menu" per produk
+  - Tambah tombol "Simpan Produk" dan "Simpan Perubahan"
+
+#### Kasir Worker Screen
+- **File**: `lib/features/kasir/presentation/screens/kasir_screen.dart`
+- **Perubahan**:
+  - Extend flow: Konfirmasi → Pilih Metode Pembayaran → Transaksi Berhasil
+  - Improve ringkasan keranjang: tampil nama varian + jumlah porsi
+  - Total tagihan konsisten di setiap step
+
+#### Worker Dashboard Screen
+- **File**: `lib/features/dashboard/presentation/screens/worker_dashboard_screen.dart`
+- **Perubahan**:
+  - Tambah icon notifikasi [🔔] dan profil [👤] di header
+  - Tambah section "Alerts Terbaru" dengan timestamp
+  - Tambah produk Dimsum Bakaran ke daftar stok
+  - Alert real-time untuk stok kritis
+
+### 14.5 Database Schema Updates
+
+#### Tabel Baru
+
+```sql
+-- Tabel notifications
+CREATE TABLE notifications (
+  id SERIAL PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id),
+  tipe TEXT NOT NULL CHECK (tipe IN ('stok_kritis','laporan_bulanan','pembaruan_sistem','purchase_order','pesanan_baru','shift_selesai','jadwal_kebersihan')),
+  judul TEXT NOT NULL,
+  pesan TEXT NOT NULL,
+  is_read BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Tabel payment_methods
+CREATE TABLE payment_methods (
+  id SERIAL PRIMARY KEY,
+  transaksi_id INTEGER NOT NULL REFERENCES transaksi(id),
+  metode TEXT NOT NULL CHECK (metode IN ('tunai','qris')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Update tabel stok_rusak
+ALTER TABLE stok_rusak 
+ADD COLUMN alasan_kerusakan TEXT CHECK (alasan_kerusakan IN ('pecah_rusak','kadaluarsa','kontaminasi'));
+
+-- Update tabel produk untuk Bakar Series
+ALTER TABLE produk 
+DROP CONSTRAINT produk_tipe_check,
+ADD CONSTRAINT produk_tipe_check CHECK (tipe IN ('kukus_kecil','kukus_besar','mentai','bakar'));
+
+ALTER TABLE produk 
+DROP CONSTRAINT produk_varian_check,
+ADD CONSTRAINT produk_varian_check CHECK (varian IN ('ayam_ori','ayam_udang','smokebeef','keju','nori','lumpia','mix','saus_bbq'));
+```
+
+### 14.6 Supabase RPC Functions Updates
+
+#### Update `buat_transaksi` function
+
+```sql
+-- Tambah parameter metode pembayaran
+CREATE OR REPLACE FUNCTION buat_transaksi(
+  p_user_id UUID,
+  p_items JSONB,
+  p_metode_pembayaran TEXT DEFAULT 'tunai'
+) RETURNS JSONB AS $$
+DECLARE
+  v_transaksi_id INTEGER;
+  -- ... existing code
+BEGIN
+  -- ... existing transaction logic
+  
+  -- Insert payment method
+  INSERT INTO payment_methods (transaksi_id, metode)
+  VALUES (v_transaksi_id, p_metode_pembayaran);
+  
+  RETURN jsonb_build_object(
+    'transaksi_id', v_transaksi_id,
+    'total_harga', v_total_harga,
+    'metode_pembayaran', p_metode_pembayaran,
+    'status', 'success'
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+```
+
+#### New RPC: `get_total_rusak_bulan_ini`
+
+```sql
+CREATE OR REPLACE FUNCTION get_total_rusak_bulan_ini()
+RETURNS INTEGER AS $$
+DECLARE
+  v_total INTEGER;
+BEGIN
+  SELECT COALESCE(SUM(jumlah_rusak), 0) INTO v_total
+  FROM stok_rusak
+  WHERE DATE_TRUNC('month', created_at) = DATE_TRUNC('month', CURRENT_DATE);
+  
+  RETURN v_total;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+```
+
+### 14.7 Testing Checklist
+
+#### Unit Tests
+- [ ] NotificationModel serialization/deserialization
+- [ ] PaymentModel enum handling
+- [ ] DamageReason enum handling
+- [ ] Password strength validator
+- [ ] Time ago formatter
+
+#### Widget Tests
+- [ ] RegisterWorkerScreen form validation
+- [ ] ForgotPasswordScreen email validation
+- [ ] PasswordStrengthIndicator widget
+- [ ] NotificationCard widget
+- [ ] PaymentMethodCard selection
+- [ ] DamageReasonSelector dropdown
+
+#### Integration Tests
+- [ ] Complete registration flow
+- [ ] Password reset flow
+- [ ] Notification mark as read
+- [ ] Payment method selection in kasir flow
+- [ ] Damaged stock with reason selection
+
+### 14.8 Dependencies Tambahan
+
+Tambahkan ke `pubspec.yaml`:
+
+```yaml
+dependencies:
+  # Existing dependencies...
+  
+  # NEW for Group 2
+  intl: ^0.18.0              # For date formatting and localization
+  timeago: ^3.5.0            # For "2m ago" formatting
+  flutter_local_notifications: ^16.0.0  # For push notifications
+  url_launcher: ^6.2.0       # For email links in forgot password
+```
+
+### 14.9 Environment Variables
+
+Update `.env` file:
+
+```env
+# Existing
+SUPABASE_URL=your_supabase_url
+SUPABASE_ANON_KEY=your_anon_key
+
+# NEW for Group 2
+ENABLE_NOTIFICATIONS=true
+NOTIFICATION_POLLING_INTERVAL=30000  # 30 seconds
+PASSWORD_MIN_LENGTH=8
+PASSWORD_RESET_TOKEN_EXPIRY=3600     # 1 hour
+```
+
+### 14.10 Prioritas Implementasi
+
+**Phase 1 - Core Features (Week 1-2)**
+1. Model baru (NotificationModel, PaymentModel, DamagedStockModel)
+2. Repository interfaces dan implementations
+3. Provider setup (NotificationProvider, PaymentProvider)
+
+**Phase 2 - Auth & Profile (Week 2-3)**
+4. RegisterWorkerScreen
+5. ForgotPasswordScreen & ResetPasswordScreen
+6. ProfileScreen dengan semua sections
+
+**Phase 3 - Notifications (Week 3-4)**
+7. NotificationScreen
+8. Notification badge di header
+9. Real-time notification updates
+
+**Phase 4 - Enhanced Flows (Week 4-5)**
+10. Payment method selection
+11. Transaction success screen
+12. Transaction detail screen (Owner)
+13. Damaged stock history screen
+
+**Phase 5 - Refinements (Week 5-6)**
+14. Update existing screens (Login, Restock, Stok Rusak, etc.)
+15. Bakar Series product integration
+16. Testing dan bug fixes
+
+---
+
+## 15. Kesimpulan
+
+Dokumen desain ini telah diperbarui untuk mencerminkan semua perubahan dari Group 1 ke Group 2 (April 2026). Perubahan utama meliputi:
+
+1. **9 Screen Baru**: Registrasi Pekerja, Lupa Password, Notifikasi, Pengaturan Profil, Detail Transaksi, Riwayat Stok Rusak, Pilih Metode Pembayaran, Transaksi Berhasil, dan Bakar Series
+2. **6 Screen Diubah**: Login, Restock, Input Stok Rusak, Manajemen Produk, Alur Kasir Worker, dan Worker Dashboard
+3. **Database Updates**: Tambah tabel notifications dan payment_methods, update constraint untuk Bakar Series
+4. **New Models & Providers**: NotificationModel, PaymentModel, DamagedStockModel dengan provider masing-masing
+5. **Enhanced Navigation**: Tambah routes untuk semua screen baru dengan proper guards
+
+Tim frontend dapat menggunakan dokumen ini sebagai referensi lengkap untuk implementasi Group 2. Semua perubahan telah didokumentasikan dengan detail termasuk struktur folder, model data, provider, dan database schema.
+
+---
+
+**Versi Dokumen**: 2.0 (Updated April 2026)  
+**Status**: Final - Ready for Implementation  
+**Last Updated**: {{ current_date }}
