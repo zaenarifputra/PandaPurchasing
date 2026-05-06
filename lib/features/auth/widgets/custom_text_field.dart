@@ -89,7 +89,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               errorStyle: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.error,
+                color: const Color(0xFFD32F2F), // Red color for error
                 fontSize: 12,
                 height: 1.5,
               ),
