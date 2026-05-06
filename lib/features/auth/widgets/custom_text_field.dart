@@ -4,14 +4,18 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/app_dimensions.dart';
 
 /// Custom text field widget matching Figma design
-class CustomTextField extends StatelessWidget {
+class CustomTextField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final String placeholder;
   final String? prefixIconPath;
+  final IconData? prefixIcon;
   final Widget? suffixIcon;
   final bool obscureText;
+  final bool isPassword;
   final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+  final void Function(String)? onChanged;
 
   const CustomTextField({
     super.key,
@@ -19,10 +23,27 @@ class CustomTextField extends StatelessWidget {
     required this.label,
     required this.placeholder,
     this.prefixIconPath,
+    this.prefixIcon,
     this.suffixIcon,
     this.obscureText = false,
+    this.isPassword = false,
     this.keyboardType,
+    this.validator,
+    this.onChanged,
   });
+
+  @override
+  State<CustomTextField> createState() => _CustomTextFieldState();
+}
+
+class _CustomTextFieldState extends State<CustomTextField> {
+  bool _obscureText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _obscureText = widget.isPassword;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,12 +56,11 @@ class CustomTextField extends StatelessWidget {
             left: AppDimensions.spacing4,
             bottom: AppDimensions.spacing4,
           ),
-          child: Text(label, style: AppTextStyles.labelSemiBold),
+          child: Text(widget.label, style: AppTextStyles.labelSemiBold),
         ),
 
         // Input Field
         Container(
-          height: AppDimensions.inputHeight,
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
@@ -53,52 +73,82 @@ class CustomTextField extends StatelessWidget {
               ),
             ],
           ),
-          child: TextField(
-            controller: controller,
-            obscureText: obscureText,
-            keyboardType: keyboardType,
+          child: TextFormField(
+            controller: widget.controller,
+            obscureText: widget.obscureText || _obscureText,
+            keyboardType: widget.keyboardType,
             style: AppTextStyles.inputText,
+            validator: widget.validator,
+            onChanged: widget.onChanged,
             decoration: InputDecoration(
-              hintText: placeholder,
+              hintText: widget.placeholder,
               hintStyle: AppTextStyles.inputPlaceholder,
               border: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              errorStyle: const TextStyle(height: 0.5, fontSize: 12),
               contentPadding: EdgeInsets.only(
-                left: prefixIconPath != null ? 50 : 18,
-                right: suffixIcon != null ? 50 : 18,
+                left:
+                    (widget.prefixIconPath != null || widget.prefixIcon != null)
+                        ? 50
+                        : 18,
+                right:
+                    (widget.suffixIcon != null || widget.isPassword) ? 50 : 18,
                 top: 18,
                 bottom: 18,
               ),
               prefixIcon:
-                  prefixIconPath != null
-                      ? Padding(
-                        padding: const EdgeInsets.only(left: 16, right: 16),
-                        child: Image.asset(
-                          prefixIconPath!,
-                          width: 16,
-                          height: 16,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Icon(
-                              obscureText
-                                  ? Icons.lock_outline
-                                  : Icons.person_outline,
-                              size: 16,
-                              color: AppColors.textTertiary,
-                            );
-                          },
-                        ),
+                  widget.prefixIcon != null
+                      ? Icon(
+                        widget.prefixIcon,
+                        size: 20,
+                        color: AppColors.textTertiary,
                       )
-                      : null,
+                      : (widget.prefixIconPath != null
+                          ? Padding(
+                            padding: const EdgeInsets.only(left: 16, right: 16),
+                            child: Image.asset(
+                              widget.prefixIconPath!,
+                              width: 16,
+                              height: 16,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Icon(
+                                  widget.isPassword
+                                      ? Icons.lock_outline
+                                      : Icons.person_outline,
+                                  size: 16,
+                                  color: AppColors.textTertiary,
+                                );
+                              },
+                            ),
+                          )
+                          : null),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 48,
                 minHeight: 16,
               ),
               suffixIcon:
-                  suffixIcon != null
-                      ? Padding(
-                        padding: const EdgeInsets.only(right: 16),
-                        child: suffixIcon,
+                  widget.isPassword
+                      ? IconButton(
+                        icon: Icon(
+                          _obscureText
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                          color: AppColors.textTertiary,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscureText = !_obscureText;
+                          });
+                        },
                       )
-                      : null,
+                      : (widget.suffixIcon != null
+                          ? Padding(
+                            padding: const EdgeInsets.only(right: 16),
+                            child: widget.suffixIcon,
+                          )
+                          : null),
               suffixIconConstraints: const BoxConstraints(
                 minWidth: 48,
                 minHeight: 16,
