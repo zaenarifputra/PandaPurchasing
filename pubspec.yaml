@@ -30,13 +30,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   
-  # Google Fonts for Lexend font family
+  # Google Fonts for Lexend font family and Responsive sizing
   google_fonts: ^6.2.1
+  flutter_screenutil: ^5.9.0
 
   # Routing
   go_router: ^13.2.0
@@ -45,7 +48,21 @@ dependencies:
   # Security
   flutter_dotenv: ^5.1.0
   flutter_secure_storage: ^9.0.0
-  
+
+  # State Management
+  flutter_riverpod: ^2.5.1
+  riverpod_annotation: ^2.3.5
+
+  # Supabase
+  supabase_flutter: ^2.5.6
+
+  # Local Storage
+  shared_preferences: ^2.2.3
+
+  # Utilities
+  freezed_annotation: ^2.4.1
+  json_annotation: ^4.9.0
+  intl: ^0.19.0
 
 dev_dependencies:
   flutter_test:
@@ -61,6 +78,8 @@ dev_dependencies:
   build_runner: ^2.4.9
   custom_lint: ^0.6.4
   riverpod_lint: ^2.3.10
+  freezed: ^2.5.2
+  json_serializable: ^6.8.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

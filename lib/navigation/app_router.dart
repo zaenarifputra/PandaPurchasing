@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/constants/route_constants.dart';
+import '../features/auth/screens/splash_screen_v2.dart';
+import '../features/auth/screens/login_screen.dart';
+import '../features/auth/screens/register_screen.dart';
+import '../features/auth/screens/forgot_password_screen.dart';
+import '../features/auth/screens/reset_password_screen.dart';
+import '../features/owner/screens/owner_dashboard_screen.dart';
+import '../features/pekerja/screens/pekerja_dashboard_screen.dart';
+
+/// Router Provider
+///
+/// Provider untuk GoRouter configuration.
+/// Mengelola routing dan navigation di seluruh aplikasi.
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: RouteConstants.splash,
+    debugLogDiagnostics: false,
+
+    // Route definitions
+    routes: [
+      // Splash Screen
+      GoRoute(
+        path: RouteConstants.splash,
+        name: 'splash',
+        builder: (context, state) => const SplashScreenV2(),
+      ),
+
+      // Login Screen
+      GoRoute(
+        path: RouteConstants.login,
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+
+      // Register Screen (Pekerja)
+      GoRoute(
+        path: RouteConstants.register,
+        name: 'register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+
+      // Forgot Password Screen
+      GoRoute(
+        path: RouteConstants.forgotPassword,
+        name: 'forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+
+      // Reset Password Screen
+      GoRoute(
+        path: RouteConstants.resetPassword,
+        name: 'reset-password',
+        builder: (context, state) {
+          final token = state.uri.queryParameters['token'] ?? '';
+          return ResetPasswordScreen(token: token);
+        },
+      ),
+
+      // ===== DASHBOARD ROUTES =====
+
+      // Owner Dashboard
+      GoRoute(
+        path: RouteConstants.dashboardOwner,
+        name: 'dashboard-owner',
+        builder: (context, state) => const OwnerDashboardScreen(),
+      ),
+
+      // Pekerja Dashboard
+      GoRoute(
+        path: RouteConstants.dashboardPekerja,
+        name: 'dashboard-pekerja',
+        builder: (context, state) => const PekerjaDashboardScreen(),
+      ),
+    ],
+
+    // Error page
+    errorBuilder:
+        (context, state) => Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                const SizedBox(height: 16),
+                Text(
+                  'Page Not Found',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(state.error.toString()),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () => context.go(RouteConstants.login),
+                  child: const Text('Back to Login'),
+                ),
+              ],
+            ),
+          ),
+        ),
+  );
+});

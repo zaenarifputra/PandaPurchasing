@@ -1,29 +1,64 @@
 import 'package:flutter/material.dart';
-import 'features/auth/screens/login_screen.dart';
-import 'core/theme/app_colors.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+// import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/theme/app_theme.dart';
+// import 'core/constants/api_constants.dart';
+import 'navigation/app_router.dart';
 
-void main() {
-  runApp(const MyApp());
+void main() async {
+  // Ensure Flutter binding is initialized
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize date formatting for Indonesian locale
+  await initializeDateFormatting('id_ID', null);
+
+  // ==================== MOCK MODE (Frontend Only) ====================
+  // Skip Supabase initialization untuk frontend-only mode
+
+  // ==================== PRODUCTION MODE (With Backend) ====================
+  // Uncomment ini untuk production dengan Supabase
+  // await Supabase.initialize(
+  //   url: ApiConstants.supabaseUrl,
+  //   anonKey: ApiConstants.supabaseAnonKey,
+  // );
+
+  // Run app
+  runApp(
+    // Wrap app dengan ProviderScope untuk Riverpod
+    const ProviderScope(child: MyApp()),
+  );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Watch router provider
+    final router = ref.watch(routerProvider);
+
+    return MaterialApp.router(
       title: 'Panda Purchasing',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          primary: AppColors.primary,
-          background: AppColors.background,
-        ),
-        scaffoldBackgroundColor: AppColors.background,
-        useMaterial3: true,
-      ),
-      home: const LoginScreen(),
+
+      // Locale
+      locale: const Locale('id', 'ID'),
+      supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+
+      // Localization delegates
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+
+      // Theme
+      theme: AppTheme.lightTheme,
+
+      // Router configuration
+      routerConfig: router,
     );
   }
 }
