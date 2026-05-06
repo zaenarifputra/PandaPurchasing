@@ -80,6 +80,7 @@ dev_dependencies:
   riverpod_lint: ^2.3.10
   freezed: ^2.5.2
   json_serializable: ^6.8.0
+  flutter_native_splash: ^2.4.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -122,3 +123,32 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Flutter Native Splash Configuration
+flutter_native_splash:
+  # Background color (cream/beige seperti splash screen Anda)
+  color: "#FAF5F0"
+  
+  # Image splash (gunakan logo panda Anda)
+  # Uncomment dan sesuaikan path jika ada image
+  # image: assets/images/panda_mascot.png
+  
+  # Atau gunakan warna solid saja
+  color_dark: "#FAF5F0"
+  
+  # Android 12+ specific
+  android_12:
+    color: "#FAF5F0"
+    # image: assets/images/panda_mascot.png
+  
+  # iOS specific
+  ios: true
+  
+  # Web specific  
+  web: false
+  
+  # Android specific
+  android: true
+  
+  # Fullscreen mode
+  fullscreen: true
