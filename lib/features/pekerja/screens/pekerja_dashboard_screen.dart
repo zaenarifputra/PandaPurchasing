@@ -68,7 +68,14 @@ class _PekerjaDashboardScreenState
           ),
           backgroundColor: Colors.green[600],
           behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.only(bottom: 80, left: 16, right: 16),
+          margin: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+            left: 16,
+            right: 16,
+            bottom:
+                MediaQuery.of(context).size.height -
+                (MediaQuery.of(context).padding.top + kToolbarHeight + 80),
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
