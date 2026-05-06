@@ -86,7 +86,13 @@ class _CustomTextFieldState extends State<CustomTextField> {
               border: InputBorder.none,
               errorBorder: InputBorder.none,
               focusedErrorBorder: InputBorder.none,
-              errorStyle: const TextStyle(height: 0.5, fontSize: 12),
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              errorStyle: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.error,
+                fontSize: 12,
+                height: 1.5,
+              ),
               contentPadding: EdgeInsets.only(
                 left:
                     (widget.prefixIconPath != null || widget.prefixIcon != null)

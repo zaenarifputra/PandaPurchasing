@@ -53,14 +53,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ref.listen<AuthState>(authProvider, (previous, next) {
       next.maybeWhen(
         authenticated: (user) {
-          // Show success message
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Selamat datang, ${user.namaLengkap}!'),
-              backgroundColor: Colors.green,
-              duration: const Duration(seconds: 2),
-            ),
-          );
           // Navigate to dashboard based on role
           if (user.isOwner) {
             context.go(RouteConstants.dashboardOwner);
@@ -147,7 +139,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             },
                           ),
 
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 20),
 
                           // Password Field
                           CustomTextField(
