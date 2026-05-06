@@ -26,22 +26,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _handleLogin() {
-    // TODO: Implement login logic
-    final username = _usernameController.text;
-    final password = _passwordController.text;
+    // BYPASS: Langsung masuk tanpa validasi (untuk testing)
+    // TODO: Implement proper authentication later
 
-    if (username.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Mohon isi semua field'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-      return;
-    }
-
-    // Navigate to dashboard based on role
-    // This will be implemented with actual authentication
+    // Bypass - langsung navigate ke settings screen
+    Navigator.pushReplacementNamed(context, '/settings');
   }
 
   void _handleForgotPassword() {
