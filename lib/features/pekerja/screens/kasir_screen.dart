@@ -8,7 +8,9 @@ import '../providers/cart_provider.dart';
 import '../widgets/product_list_item.dart';
 import '../widgets/cart_footer_bar.dart';
 import '../widgets/pilih_bahan_bottom_sheet.dart';
-import 'payment_method_screen.dart';
+import '../widgets/order_review_sheet.dart';
+import '../widgets/payment_method_sheet.dart';
+import '../widgets/transaction_success_dialog.dart';
 
 /// Halaman Kasir (Point of Sale).
 /// Menampilkan daftar produk berdasarkan kategori,
@@ -66,68 +68,79 @@ class KasirScreen extends ConsumerWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          // Search bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: TextField(
-              onChanged: (val) =>
-                  ref.read(productSearchQueryProvider.notifier).state = val,
-              decoration: InputDecoration(
-                hintText: 'Cari menu kukusan...',
-                hintStyle: AppTextStyles.inputPlaceholder.copyWith(
-                  fontSize: 14,
-                ),
-                prefixIcon: const Icon(
-                  Icons.search,
-                  color: AppColors.textSecondary,
-                ),
-                filled: true,
-                fillColor: const Color(0xFFF5F5F5),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-
-          // Product list
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              children: [
-                for (final entry in productsByCategory.entries) ...[
-                  _buildCategoryHeader(
-                    entry.key,
-                    entry.value.length,
-                  ),
-                  ...entry.value.map(
-                    (product) => ProductListItem(
-                      product: product,
-                      onAdd: () => _onAddProduct(context, ref, product),
+          Column(
+            children: [
+              // Search bar
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: TextField(
+                  onChanged: (val) =>
+                      ref.read(productSearchQueryProvider.notifier).state = val,
+                  decoration: InputDecoration(
+                    hintText: 'Cari menu kukusan...',
+                    hintStyle: AppTextStyles.inputPlaceholder.copyWith(
+                      fontSize: 14,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppColors.textSecondary,
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xFFF5F5F5),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
-                // space agar tidak tertutup footer
-                const SizedBox(height: 80),
-              ],
-            ),
+                ),
+              ),
+
+              // Product list
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  children: [
+                    for (final entry in productsByCategory.entries) ...[
+                      _buildCategoryHeader(
+                        entry.key,
+                        entry.value.length,
+                      ),
+                      ...entry.value.map(
+                        (product) => ProductListItem(
+                          product: product,
+                          onAdd: () => _onAddProduct(context, ref, product),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    // space agar tidak tertutup footer
+                    if (cartItems.isNotEmpty) const SizedBox(height: 100),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ],
           ),
+
+          // Floating cart footer
+          if (cartItems.isNotEmpty)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: CartFooterBar(
+                totalPrice: cartTotal,
+                onBayar: () => _onBayar(context, ref),
+              ),
+            ),
         ],
       ),
-      bottomNavigationBar: cartItems.isNotEmpty
-          ? CartFooterBar(
-              totalPrice: cartTotal,
-              onBayar: () => _onBayar(context),
-            )
-          : null,
     );
   }
 
@@ -160,11 +173,11 @@ class KasirScreen extends ConsumerWidget {
 
   void _onAddProduct(BuildContext context, WidgetRef ref, Product product) {
     if (product.isMix) {
-      // Tampilkan bottom sheet pilih bahan
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(maxWidth: double.infinity),
         builder: (_) => PilihBahanBottomSheet(
           availableBahan: _mixBahanOptions,
           onConfirm: (selectedBahan) {
@@ -180,10 +193,42 @@ class KasirScreen extends ConsumerWidget {
     }
   }
 
-  void _onBayar(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const PaymentMethodScreen(),
+  void _onBayar(BuildContext context, WidgetRef ref) {
+    final total = ref.read(cartTotalPriceProvider);
+    final items = ref.read(cartProvider);
+
+    // Step 1: Bottom sheet review pesanan
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
+      builder: (_) => OrderReviewSheet(
+        cartItems: items,
+        totalPrice: total,
+        onLanjut: () {
+          // Step 2: Bottom sheet pilih metode pembayaran
+          showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            constraints: const BoxConstraints(maxWidth: double.infinity),
+            builder: (_) => PaymentMethodSheet(
+              totalPrice: total,
+              onConfirm: (method) {
+                // Step 3: Clear cart
+                ref.read(cartProvider.notifier).clearCart();
+
+                // Step 4: Popup transaksi berhasil
+                TransactionSuccessDialog.show(
+                  context,
+                  totalAmount: total,
+                  paymentMethod: method,
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }
