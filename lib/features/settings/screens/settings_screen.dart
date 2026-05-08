@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/app_dimensions.dart';
+import '../../../core/constants/route_constants.dart';
+import '../../../providers/auth_provider.dart';
 import '../widgets/profile_card.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_item.dart';
@@ -10,14 +14,15 @@ import 'change_password_screen.dart';
 import 'forgot_password_screen.dart';
 
 /// Halaman Pengaturan Akun matching Figma design
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+class SettingsScreen extends ConsumerStatefulWidget {
+  final VoidCallback? onBack;
+  const SettingsScreen({super.key, this.onBack});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _notificationEnabled = true;
   String _selectedLanguage = 'Indonesia';
 
@@ -104,12 +109,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text('Batal', style: AppTextStyles.linkPrimary),
               ),
               TextButton(
-                onPressed: () {
-                  // TODO: Implement logout logic
+                onPressed: () async {
+                  // Tutup dialog
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Anda telah keluar')),
-                  );
+                  
+                  // Lakukan logout
+                  await ref.read(authProvider.notifier).logout();
+                  
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Anda telah keluar')),
+                    );
+                    // Redirect ke halaman login
+                    context.go(RouteConstants.login);
+                  }
                 },
                 child: Text(
                   'Keluar',
@@ -137,7 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
+          onPressed: widget.onBack ?? () => Navigator.pop(context),
         ),
       ),
       body: SafeArea(

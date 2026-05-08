@@ -1,0 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Provider untuk mengontrol visibility halaman notifikasi.
+/// true = tampilkan notifikasi, false = tampilkan tab biasa.
+final showNotifikasiProvider = StateProvider<bool>((ref) => false);
+
+/// Provider untuk mengontrol visibility halaman settings.
+final showSettingsProvider = StateProvider<bool>((ref) => false);
+

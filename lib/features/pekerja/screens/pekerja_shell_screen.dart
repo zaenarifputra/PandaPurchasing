@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../providers/ui_provider.dart';
+import 'pekerja_dashboard_screen.dart';
+import 'kasir_screen.dart';
+import 'riwayat_screen.dart';
+import 'produk_screen.dart';
+import 'notifikasi_screen.dart';
+import '../../settings/screens/settings_screen.dart';
+
+/// Shell screen yang membungkus semua tab Pekerja.
+/// Mengelola bottom navigation bar dan IndexedStack untuk
+/// 4 tab: Dashboard, Transaksi (Kasir), Riwayat, Produk.
+/// Ketika notifikasi aktif, overlay NotifikasiScreen di atas tab.
+class PekerjaShellScreen extends ConsumerStatefulWidget {
+  const PekerjaShellScreen({super.key});
+
+  @override
+  ConsumerState<PekerjaShellScreen> createState() =>
+      _PekerjaShellScreenState();
+}
+
+class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
+  int _selectedIndex = 0;
+
+  final List<Widget> _screens = const [
+    PekerjaDashboardScreen(),
+    KasirScreen(),
+    RiwayatScreen(),
+    ProdukScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final showNotif = ref.watch(showNotifikasiProvider);
+    final showSettings = ref.watch(showSettingsProvider);
+
+    return Scaffold(
+      body: showSettings
+          ? SettingsScreen(
+              onBack: () {
+                ref.read(showSettingsProvider.notifier).state = false;
+              },
+            )
+          : showNotif
+              ? const NotifikasiScreen()
+              : IndexedStack(
+                  index: _selectedIndex,
+                  children: _screens,
+                ),
+      bottomNavigationBar: _buildBottomNavigationBar(),
+    );
+  }
+
+  Widget _buildBottomNavigationBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildNavItem(
+                icon: Icons.dashboard_outlined,
+                activeIcon: Icons.dashboard,
+                label: 'Dashboard',
+                index: 0,
+              ),
+              _buildNavItem(
+                icon: Icons.receipt_long_outlined,
+                activeIcon: Icons.receipt_long,
+                label: 'Transaksi',
+                index: 1,
+              ),
+              _buildNavItem(
+                icon: Icons.history_outlined,
+                activeIcon: Icons.history,
+                label: 'Riwayat',
+                index: 2,
+              ),
+              _buildNavItem(
+                icon: Icons.inventory_2_outlined,
+                activeIcon: Icons.inventory_2,
+                label: 'Produk',
+                index: 3,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem({
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required int index,
+  }) {
+    final showNotif = ref.watch(showNotifikasiProvider);
+    final showSettings = ref.watch(showSettingsProvider);
+    // Tidak ada tab yang aktif saat notifikasi atau settings ditampilkan
+    final isSelected = !showNotif && !showSettings && _selectedIndex == index;
+
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          // Kalau sedang di notifikasi atau settings, tutup dulu lalu switch tab
+          if (ref.read(showNotifikasiProvider)) {
+            ref.read(showNotifikasiProvider.notifier).state = false;
+          }
+          if (ref.read(showSettingsProvider)) {
+            ref.read(showSettingsProvider.notifier).state = false;
+          }
+          setState(() => _selectedIndex = index);
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.primary.withValues(alpha: 0.08)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                color:
+                    isSelected ? AppColors.primary : AppColors.textSecondary,
+                size: 24,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontSize: 11,
+                  fontWeight:
+                      isSelected ? FontWeight.w600 : FontWeight.w400,
+                  color:
+                      isSelected ? AppColors.primary : AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

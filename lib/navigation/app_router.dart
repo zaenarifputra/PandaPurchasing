@@ -8,6 +8,9 @@ import '../features/auth/screens/register_screen.dart';
 import '../features/auth/screens/forgot_password_screen.dart';
 import '../features/auth/screens/reset_password_screen.dart';
 import '../features/owner/screens/owner_dashboard_screen.dart';
+import '../features/pekerja/screens/pekerja_shell_screen.dart';
+import '../features/pekerja/screens/payment_method_screen.dart';
+import '../features/pekerja/screens/transaction_success_screen.dart';
 import '../features/owner/transaction/screens/transaction_screen.dart';
 import '../features/pekerja/screens/pekerja_dashboard_screen.dart';
 
@@ -128,11 +131,31 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
       ),
 
-      // Pekerja Dashboard
+      // Pekerja Shell (wraps Dashboard, Kasir, Riwayat, Produk tabs)
       GoRoute(
         path: RouteConstants.dashboardPekerja,
         name: 'dashboard-pekerja',
-        builder: (context, state) => const PekerjaDashboardScreen(),
+        builder: (context, state) => const PekerjaShellScreen(),
+      ),
+
+      // Payment Method
+      GoRoute(
+        path: RouteConstants.paymentMethod,
+        name: 'payment-method',
+        builder: (context, state) => const PaymentMethodScreen(),
+      ),
+
+      // Transaction Success
+      GoRoute(
+        path: RouteConstants.transactionSuccess,
+        name: 'transaction-success',
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          return TransactionSuccessScreen(
+            totalAmount: extra?['totalAmount'] ?? 0,
+            paymentMethod: extra?['paymentMethod'] ?? 'Tunai',
+          );
+        },
       ),
     ],
 
