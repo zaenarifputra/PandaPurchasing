@@ -26,9 +26,9 @@ class _SplashScreenV2State extends State<SplashScreenV2>
   void initState() {
     super.initState();
 
-    // Setup animation controller
+    // Setup animation controller - Durasi 2.8 detik agar splash terlihat dengan baik
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 2500),
+      duration: const Duration(milliseconds: 2600),
       vsync: this,
     );
 
@@ -51,8 +51,8 @@ class _SplashScreenV2State extends State<SplashScreenV2>
   }
 
   Future<void> _navigateToLogin() async {
-    // Delay 3 detik
-    await Future.delayed(const Duration(milliseconds: 3000));
+    // Delay 2.8 detik agar splash terlihat dengan baik
+    await Future.delayed(const Duration(milliseconds: 2800));
 
     // Navigate ke login
     if (mounted) {
@@ -63,7 +63,7 @@ class _SplashScreenV2State extends State<SplashScreenV2>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF5F0), // Cream/beige background
+      backgroundColor: Colors.white, // Background putih
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: ResponsiveSpacing.w32),

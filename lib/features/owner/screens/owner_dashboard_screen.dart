@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/route_constants.dart';
+import '../../../core/constants/storage_keys.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../models/auth_state_model.dart';
+import '../../../data/services/storage_service.dart';
+import '../widgets/owner_bottom_nav.dart';
 
 /// Owner Dashboard Screen
 ///
@@ -25,74 +29,81 @@ class OwnerDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
+  final _storageService = StorageService();
+
   @override
   void initState() {
     super.initState();
-    // Show welcome notification after build
+    // Show welcome notification after build - only once per login session
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showWelcomeNotification();
+      _showWelcomeNotificationOnce();
     });
   }
 
-  void _showWelcomeNotification() {
-    final currentUser = ref.read(currentUserProvider);
-    if (currentUser != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Selamat datang, ${currentUser.namaLengkap}!',
-                  style: const TextStyle(
+  Future<void> _showWelcomeNotificationOnce() async {
+    // Check if welcome notification has been shown in this session
+    final hasShown =
+        await _storageService.getBool(StorageKeys.hasShownWelcome) ?? false;
+
+    if (!hasShown) {
+      final currentUser = ref.read(currentUserProvider);
+      if (currentUser != null && mounted) {
+        // Mark as shown
+        await _storageService.setBool(StorageKeys.hasShownWelcome, true);
+
+        // Show the notification
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_circle,
                     color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    size: 20,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Selamat datang, ${currentUser.namaLengkap}!',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.green[600],
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.only(
+              top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+              left: 16,
+              right: 16,
+              bottom:
+                  MediaQuery.of(context).size.height -
+                  (MediaQuery.of(context).padding.top + kToolbarHeight + 80),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            duration: const Duration(seconds: 3),
+            elevation: 6,
           ),
-          backgroundColor: Colors.green[600],
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.only(
-            top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
-            left: 16,
-            right: 16,
-            bottom:
-                MediaQuery.of(context).size.height -
-                (MediaQuery.of(context).padding.top + kToolbarHeight + 80),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          duration: const Duration(seconds: 3),
-          elevation: 6,
-        ),
-      );
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final today = DateFormat(
-      'EEEE, dd MMMM yyyy',
-      'id_ID',
-    ).format(DateTime.now());
-
     // Listen to auth state changes for logout
     ref.listen<AuthState>(authProvider, (previous, next) {
       next.maybeWhen(
@@ -115,10 +126,14 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Colors.red[50],
+                color: Colors.pink[50],
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.store, color: Colors.red[700], size: 24),
+              padding: const EdgeInsets.all(6),
+              child: Image.asset(
+                'assets/images/panda_mascot.png',
+                fit: BoxFit.contain,
+              ),
             ),
             const SizedBox(width: 12),
             Text(
@@ -149,48 +164,35 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header Section
-            Container(
-              width: double.infinity,
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 12),
+
+            // Date Header
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              child: Row(
                 children: [
+                  Icon(Icons.calendar_today, size: 20, color: Colors.grey[600]),
+                  const SizedBox(width: 8),
                   Text(
-                    'Dashboard',
-                    style: AppTextStyles.heading1.copyWith(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
+                    DateFormat(
+                      'EEEE, dd MMMM yyyy',
+                      'id_ID',
+                    ).format(DateTime.now()),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[700],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today,
-                        size: 16,
-                        color: Colors.grey[600],
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        today,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: Colors.grey[600],
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
 
             // Stok Kritis Alert
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
               child: _buildStokKritisAlert(context),
             ),
 
@@ -198,7 +200,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
             // Pendapatan Hari Ini
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
               child: _buildPendapatanCard(),
             ),
 
@@ -206,7 +208,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
             // Total Transaksi & Produk Terlaris
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
               child: Row(
                 children: [
                   Expanded(child: _buildTotalTransaksiCard()),
@@ -220,7 +222,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
             // Kondisi Stok Section
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
               child: _buildKondisiStokSection(context),
             ),
 
@@ -228,7 +230,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavBar(context),
+      bottomNavigationBar: const OwnerBottomNav(currentIndex: 0),
     );
   }
 
@@ -586,193 +588,6 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildBottomNavBar(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(
-                context: context,
-                icon: Icons.dashboard,
-                label: 'Dashboard',
-                isActive: true,
-                onTap: () {},
-              ),
-              _buildNavItem(
-                context: context,
-                icon: Icons.receipt_long,
-                label: 'Transaksi',
-                isActive: false,
-                onTap: () {
-                  _showComingSoonDialog(context, 'Transaksi');
-                },
-              ),
-              _buildNavItem(
-                context: context,
-                icon: Icons.add_shopping_cart,
-                label: 'Restock',
-                isActive: false,
-                onTap: () {
-                  _showComingSoonDialog(context, 'Restock');
-                },
-              ),
-              _buildNavItem(
-                context: context,
-                icon: Icons.broken_image,
-                label: 'Stok Rusak',
-                isActive: false,
-                onTap: () {
-                  _showComingSoonDialog(context, 'Stok Rusak');
-                },
-              ),
-              _buildNavItem(
-                context: context,
-                icon: Icons.inventory_2,
-                label: 'Produk',
-                isActive: false,
-                onTap: () {
-                  _showComingSoonDialog(context, 'Produk');
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required BuildContext context,
-    required IconData icon,
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                color: isActive ? Colors.red[700] : Colors.grey[400],
-                size: 22,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: isActive ? Colors.red[700] : Colors.grey[400],
-                  fontSize: 9,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showComingSoonDialog(BuildContext context, String feature) {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder:
-          (dialogContext) => Dialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Icon
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.orange[50],
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.construction,
-                      color: Colors.orange[700],
-                      size: 40,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  // Title
-                  Text(
-                    'Sedang Dikembangkan',
-                    style: AppTextStyles.heading2.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  // Content
-                  Text(
-                    'Fitur $feature sedang dalam pengerjaan dan akan segera hadir.',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: Colors.grey[600],
-                      fontSize: 14,
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  // Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red[600],
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        'OK',
-                        style: AppTextStyles.labelSemiBold.copyWith(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
     );
   }
 

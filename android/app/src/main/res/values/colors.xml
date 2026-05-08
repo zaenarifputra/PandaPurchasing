@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash Screen Background Color (Cream/Beige) -->
+    <color name="splash_color">#FAF5F0</color>
+	<color name="ic_launcher_background">#FFFFFF</color>
+</resources>

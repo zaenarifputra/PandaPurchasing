@@ -170,5 +170,6 @@ class StorageService {
     await remove(StorageKeys.isLoggedIn);
     await remove(StorageKeys.lastLoginTime);
     await remove(StorageKeys.sessionExpiry);
+    await remove(StorageKeys.hasShownWelcome); // Clear welcome flag on logout
   }
 }

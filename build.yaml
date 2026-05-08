@@ -1,0 +1,8 @@
+targets:
+  $default:
+    builders:
+      # Disable custom_lint_builder temporarily
+      custom_lint_builder:
+        enabled: false
+      riverpod_lint:
+        enabled: false
