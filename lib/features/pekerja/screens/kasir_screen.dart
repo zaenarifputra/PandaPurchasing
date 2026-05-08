@@ -40,15 +40,20 @@ class KasirScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Image.asset(
-            'assets/images/panda_mascot.png',
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(
-              Icons.pets,
-              color: AppColors.primary,
-              size: 28,
+        leading: GestureDetector(
+          onTap: () {
+            ref.read(showSettingsProvider.notifier).state = true;
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Image.asset(
+              'assets/images/panda_mascot.png',
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.pets,
+                color: AppColors.primary,
+                size: 28,
+              ),
             ),
           ),
         ),

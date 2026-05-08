@@ -8,6 +8,7 @@ import 'kasir_screen.dart';
 import 'riwayat_screen.dart';
 import 'produk_screen.dart';
 import 'notifikasi_screen.dart';
+import '../../settings/screens/settings_screen.dart';
 
 /// Shell screen yang membungkus semua tab Pekerja.
 /// Mengelola bottom navigation bar dan IndexedStack untuk
@@ -34,14 +35,21 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
   @override
   Widget build(BuildContext context) {
     final showNotif = ref.watch(showNotifikasiProvider);
+    final showSettings = ref.watch(showSettingsProvider);
 
     return Scaffold(
-      body: showNotif
-          ? const NotifikasiScreen()
-          : IndexedStack(
-              index: _selectedIndex,
-              children: _screens,
-            ),
+      body: showSettings
+          ? SettingsScreen(
+              onBack: () {
+                ref.read(showSettingsProvider.notifier).state = false;
+              },
+            )
+          : showNotif
+              ? const NotifikasiScreen()
+              : IndexedStack(
+                  index: _selectedIndex,
+                  children: _screens,
+                ),
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
@@ -102,15 +110,19 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
     required int index,
   }) {
     final showNotif = ref.watch(showNotifikasiProvider);
-    // Tidak ada tab yang aktif saat notifikasi ditampilkan
-    final isSelected = !showNotif && _selectedIndex == index;
+    final showSettings = ref.watch(showSettingsProvider);
+    // Tidak ada tab yang aktif saat notifikasi atau settings ditampilkan
+    final isSelected = !showNotif && !showSettings && _selectedIndex == index;
 
     return Expanded(
       child: InkWell(
         onTap: () {
-          // Kalau sedang di notifikasi, tutup dulu lalu switch tab
+          // Kalau sedang di notifikasi atau settings, tutup dulu lalu switch tab
           if (ref.read(showNotifikasiProvider)) {
             ref.read(showNotifikasiProvider.notifier).state = false;
+          }
+          if (ref.read(showSettingsProvider)) {
+            ref.read(showSettingsProvider.notifier).state = false;
           }
           setState(() => _selectedIndex = index);
         },

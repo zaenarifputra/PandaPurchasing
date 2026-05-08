@@ -141,17 +141,22 @@ class _PekerjaDashboardScreenState
       elevation: 0,
       shadowColor: Colors.black.withValues(alpha: 0.08),
       surfaceTintColor: Colors.transparent,
-      leading: Padding(
-        padding: const EdgeInsets.all(10.0),
-        child: Image.asset(
-          'assets/images/panda_mascot.png',
-          fit: BoxFit.contain,
-          errorBuilder:
-              (_, __, ___) => const Icon(
-                Icons.pets,
-                color: AppColors.primary,
-                size: 28,
-              ),
+      leading: GestureDetector(
+        onTap: () {
+          ref.read(showSettingsProvider.notifier).state = true;
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(10.0),
+          child: Image.asset(
+            'assets/images/panda_mascot.png',
+            fit: BoxFit.contain,
+            errorBuilder:
+                (_, __, ___) => const Icon(
+                  Icons.pets,
+                  color: AppColors.primary,
+                  size: 28,
+                ),
+          ),
         ),
       ),
       title: Text(
