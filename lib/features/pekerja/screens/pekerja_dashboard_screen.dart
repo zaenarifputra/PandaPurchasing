@@ -26,6 +26,67 @@ class PekerjaDashboardScreen extends ConsumerStatefulWidget {
 class _PekerjaDashboardScreenState
     extends ConsumerState<PekerjaDashboardScreen> {
   @override
+  void initState() {
+    super.initState();
+    // Show welcome notification after build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showWelcomeNotification();
+    });
+  }
+
+  void _showWelcomeNotification() {
+    final currentUser = ref.read(currentUserProvider);
+    if (currentUser != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_circle,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Selamat datang, ${currentUser.namaLengkap}!',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: Colors.green[600],
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+            left: 16,
+            right: 16,
+            bottom:
+                MediaQuery.of(context).size.height -
+                (MediaQuery.of(context).padding.top + kToolbarHeight + 80),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          duration: const Duration(seconds: 3),
+          elevation: 6,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final currentUser = ref.watch(currentUserProvider);
 

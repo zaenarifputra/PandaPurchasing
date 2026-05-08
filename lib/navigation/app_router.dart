@@ -8,6 +8,7 @@ import '../features/auth/screens/register_screen.dart';
 import '../features/auth/screens/forgot_password_screen.dart';
 import '../features/auth/screens/reset_password_screen.dart';
 import '../features/owner/screens/owner_dashboard_screen.dart';
+import '../features/owner/transaction/screens/transaction_screen.dart';
 import '../features/pekerja/screens/pekerja_dashboard_screen.dart';
 
 /// Router Provider
@@ -65,7 +66,66 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteConstants.dashboardOwner,
         name: 'dashboard-owner',
-        builder: (context, state) => const OwnerDashboardScreen(),
+        pageBuilder:
+            (context, state) => CustomTransitionPage(
+              key: state.pageKey,
+              child: const OwnerDashboardScreen(),
+              transitionDuration: const Duration(milliseconds: 250),
+              transitionsBuilder: (
+                context,
+                animation,
+                secondaryAnimation,
+                child,
+              ) {
+                // Smooth horizontal slide transition
+                const begin = Offset(0.0, 0.0);
+                const end = Offset.zero;
+                const curve = Curves.easeInOut;
+
+                var tween = Tween(
+                  begin: begin,
+                  end: end,
+                ).chain(CurveTween(curve: curve));
+
+                return SlideTransition(
+                  position: animation.drive(tween),
+                  child: child,
+                );
+              },
+            ),
+      ),
+
+      // Owner Transaction
+      GoRoute(
+        path: RouteConstants.transaction,
+        name: 'transaction',
+        pageBuilder:
+            (context, state) => CustomTransitionPage(
+              key: state.pageKey,
+              child: const TransactionScreen(),
+              transitionDuration: const Duration(milliseconds: 250),
+              transitionsBuilder: (
+                context,
+                animation,
+                secondaryAnimation,
+                child,
+              ) {
+                // Smooth horizontal slide transition
+                const begin = Offset(0.0, 0.0);
+                const end = Offset.zero;
+                const curve = Curves.easeInOut;
+
+                var tween = Tween(
+                  begin: begin,
+                  end: end,
+                ).chain(CurveTween(curve: curve));
+
+                return SlideTransition(
+                  position: animation.drive(tween),
+                  child: child,
+                );
+              },
+            ),
       ),
 
       // Pekerja Dashboard

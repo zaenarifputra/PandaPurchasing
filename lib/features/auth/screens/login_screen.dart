@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/route_constants.dart';
+import '../../../core/constants/responsive_constants.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../models/auth_state_model.dart';
 import '../widgets/custom_text_field.dart';
@@ -25,7 +27,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _rememberMe = false;
@@ -38,11 +39,107 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _handleLogin() {
-    if (_formKey.currentState!.validate()) {
-      ref
-          .read(authProvider.notifier)
-          .login(_usernameController.text.trim(), _passwordController.text);
+    // Validate fields manually
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+
+    // Check if fields are empty
+    if (username.isEmpty && password.isEmpty) {
+      _showValidationDialog('Username dan Password tidak boleh kosong');
+      return;
     }
+
+    if (username.isEmpty) {
+      _showValidationDialog('Username tidak boleh kosong');
+      return;
+    }
+
+    if (password.isEmpty) {
+      _showValidationDialog('Password tidak boleh kosong');
+      return;
+    }
+
+    // If validation passes, proceed with login
+    ref.read(authProvider.notifier).login(username, password);
+  }
+
+  void _showValidationDialog(String message) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Icon
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red[50],
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.error_outline,
+                      color: Colors.red[700],
+                      size: 40,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Title
+                  Text(
+                    'Validasi Gagal',
+                    style: AppTextStyles.heading2.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  // Content
+                  Text(
+                    message,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  // Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red[600],
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        'OK',
+                        style: AppTextStyles.labelSemiBold.copyWith(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
   }
 
   @override
@@ -53,14 +150,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ref.listen<AuthState>(authProvider, (previous, next) {
       next.maybeWhen(
         authenticated: (user) {
-          // Show success message
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Selamat datang, ${user.namaLengkap}!'),
-              backgroundColor: Colors.green,
-              duration: const Duration(seconds: 2),
-            ),
-          );
           // Navigate to dashboard based on role
           if (user.isOwner) {
             context.go(RouteConstants.dashboardOwner);
@@ -89,228 +178,210 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: IntrinsicHeight(
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 40),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 40),
 
-                          // Panda Avatar
-                          const Center(child: PandaAvatar(size: 100)),
+                        // Panda Avatar
+                        const Center(child: PandaAvatar(size: 100)),
 
-                          const SizedBox(height: 24),
+                        const SizedBox(height: 24),
 
-                          // Welcome Text
-                          Text(
-                            'Selamat Datang!',
-                            style: AppTextStyles.heading1.copyWith(
-                              fontSize: 26,
-                            ),
-                            textAlign: TextAlign.center,
+                        // Welcome Text
+                        Text(
+                          'Selamat Datang!',
+                          style: AppTextStyles.heading1.copyWith(fontSize: 26),
+                          textAlign: TextAlign.center,
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        // App Name
+                        Text(
+                          'Panda Purchasing',
+                          style: AppTextStyles.heading2.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 16,
                           ),
+                          textAlign: TextAlign.center,
+                        ),
 
-                          const SizedBox(height: 8),
+                        const SizedBox(height: 32),
 
-                          // App Name
-                          Text(
-                            'Panda Purchasing',
-                            style: AppTextStyles.heading2.copyWith(
-                              color: AppColors.textSecondary,
-                              fontSize: 16,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-
-                          const SizedBox(height: 32),
-
-                          // Error Banner
-                          if (authState is AuthStateError)
-                            AuthErrorBanner(
-                              message: authState.message,
-                              onDismiss: () {
-                                ref.read(authProvider.notifier).clearError();
-                              },
-                            ),
-
-                          // Username Field
-                          CustomTextField(
-                            controller: _usernameController,
-                            label: 'Username',
-                            placeholder: 'Masukkan username',
-                            prefixIcon: Icons.person,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Username tidak boleh kosong';
-                              }
-                              return null;
+                        // Error Banner
+                        if (authState is AuthStateError)
+                          AuthErrorBanner(
+                            message: authState.message,
+                            onDismiss: () {
+                              ref.read(authProvider.notifier).clearError();
                             },
                           ),
 
-                          const SizedBox(height: 16),
+                        // Username Field
+                        CustomTextField(
+                          controller: _usernameController,
+                          label: 'Username',
+                          placeholder: 'Masukkan username',
+                          prefixIcon: Icons.person,
+                        ),
 
-                          // Password Field
-                          CustomTextField(
-                            controller: _passwordController,
-                            label: 'Password',
-                            placeholder: 'Masukkan password',
-                            prefixIcon: Icons.lock,
-                            isPassword: true,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Password tidak boleh kosong';
-                              }
-                              return null;
-                            },
-                          ),
+                        const SizedBox(height: 20),
 
-                          const SizedBox(height: 8),
+                        // Password Field
+                        CustomTextField(
+                          controller: _passwordController,
+                          label: 'Password',
+                          placeholder: 'Masukkan password',
+                          prefixIcon: Icons.lock,
+                          isPassword: true,
+                        ),
 
-                          // Remember Me & Forgot Password
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              // Remember Me Checkbox
-                              Flexible(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: Checkbox(
-                                        value: _rememberMe,
-                                        onChanged: (value) {
-                                          setState(() {
-                                            _rememberMe = value ?? false;
-                                          });
-                                        },
-                                        activeColor: AppColors.primary,
-                                        materialTapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
+                        const SizedBox(height: 8),
+
+                        // Remember Me & Forgot Password
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            // Remember Me Checkbox
+                            Flexible(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: Checkbox(
+                                      value: _rememberMe,
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _rememberMe = value ?? false;
+                                        });
+                                      },
+                                      activeColor: AppColors.primary,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      'Ingat Saya',
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        fontSize: 13,
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        'Ingat Saya',
-                                        style: AppTextStyles.bodyMedium
-                                            .copyWith(fontSize: 13),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              // Forgot Password Link
-                              TextButton(
-                                onPressed:
-                                    () => context.push(
-                                      RouteConstants.forgotPassword,
-                                    ),
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
                                   ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  'Lupa kata sandi?',
-                                  style: AppTextStyles.labelSemiBold.copyWith(
-                                    color: AppColors.primary,
-                                    fontSize: 13,
-                                  ),
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
 
-                          const SizedBox(height: 24),
-
-                          // Login Button
-                          PrimaryButton(
-                            text: 'Masuk',
-                            onPressed: isLoading ? null : _handleLogin,
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Divider
-                          Row(
-                            children: [
-                              const Expanded(child: Divider()),
-                              Padding(
+                            // Forgot Password Link
+                            TextButton(
+                              onPressed:
+                                  () => context.push(
+                                    RouteConstants.forgotPassword,
+                                  ),
+                              style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
+                                  horizontal: 8,
+                                  vertical: 4,
                                 ),
-                                child: Text(
-                                  'atau',
-                                  style: AppTextStyles.bodyMedium.copyWith(
-                                    color: AppColors.textTertiary,
-                                    fontSize: 12,
-                                  ),
-                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              const Expanded(child: Divider()),
-                            ],
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Register Link (untuk Pekerja)
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                'Belum punya akun? ',
-                                style: AppTextStyles.bodyMedium.copyWith(
+                              child: Text(
+                                'Lupa kata sandi?',
+                                style: AppTextStyles.labelSemiBold.copyWith(
+                                  color: AppColors.primary,
                                   fontSize: 13,
                                 ),
                               ),
-                              TextButton(
-                                onPressed:
-                                    () => context.push(RouteConstants.register),
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 0,
-                                  ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  'Daftar Sekarang',
-                                  style: AppTextStyles.labelSemiBold.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const Spacer(),
-
-                          // Help Footer
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 24, top: 16),
-                            child: Text(
-                              'Butuh bantuan? Hubungi Admin',
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                color: AppColors.textTertiary,
-                                fontSize: 11,
-                              ),
-                              textAlign: TextAlign.center,
                             ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Login Button
+                        PrimaryButton(
+                          text: 'Masuk',
+                          onPressed: isLoading ? null : _handleLogin,
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Divider
+                        Row(
+                          children: [
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Text(
+                                'atau',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.textTertiary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Register Link (untuk Pekerja)
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Belum punya akun? ',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontSize: 13,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed:
+                                  () => context.push(RouteConstants.register),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 0,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Daftar Sekarang',
+                                style: AppTextStyles.labelSemiBold.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const Spacer(),
+
+                        // Help Footer
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 24, top: 16),
+                          child: Text(
+                            'Butuh bantuan? Hubungi Admin',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textTertiary,
+                              fontSize: 11,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
