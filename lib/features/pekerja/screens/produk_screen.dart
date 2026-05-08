@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../providers/product_provider.dart';
 import '../widgets/product_catalog_item.dart';
+import '../providers/ui_provider.dart';
 
 /// Halaman Katalog Produk.
 /// Menampilkan semua produk per kategori dengan search bar dan status badge.
@@ -44,7 +45,9 @@ class ProdukScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.notifications_outlined, size: 26),
             color: AppColors.textPrimary,
-            onPressed: () {},
+            onPressed: () {
+              ref.read(showNotifikasiProvider.notifier).state = true;
+            },
           ),
           const SizedBox(width: 4),
         ],

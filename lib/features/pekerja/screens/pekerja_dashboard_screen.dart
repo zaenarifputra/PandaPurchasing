@@ -7,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/route_constants.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../models/auth_state_model.dart';
+import '../providers/ui_provider.dart';
 
 /// Pekerja Dashboard Screen
 ///
@@ -166,9 +167,7 @@ class _PekerjaDashboardScreenState
           icon: const Icon(Icons.notifications_outlined, size: 26),
           color: AppColors.textPrimary,
           onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Notifikasi - Coming Soon')),
-            );
+            ref.read(showNotifikasiProvider.notifier).state = true;
           },
         ),
         const SizedBox(width: 4),

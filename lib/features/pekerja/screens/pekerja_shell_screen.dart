@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../providers/ui_provider.dart';
 import 'pekerja_dashboard_screen.dart';
 import 'kasir_screen.dart';
 import 'riwayat_screen.dart';
 import 'produk_screen.dart';
+import 'notifikasi_screen.dart';
 
 /// Shell screen yang membungkus semua tab Pekerja.
 /// Mengelola bottom navigation bar dan IndexedStack untuk
 /// 4 tab: Dashboard, Transaksi (Kasir), Riwayat, Produk.
-class PekerjaShellScreen extends StatefulWidget {
+/// Ketika notifikasi aktif, overlay NotifikasiScreen di atas tab.
+class PekerjaShellScreen extends ConsumerStatefulWidget {
   const PekerjaShellScreen({super.key});
 
   @override
-  State<PekerjaShellScreen> createState() => _PekerjaShellScreenState();
+  ConsumerState<PekerjaShellScreen> createState() =>
+      _PekerjaShellScreenState();
 }
 
-class _PekerjaShellScreenState extends State<PekerjaShellScreen> {
+class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
   int _selectedIndex = 0;
 
   final List<Widget> _screens = const [
@@ -28,11 +33,15 @@ class _PekerjaShellScreenState extends State<PekerjaShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showNotif = ref.watch(showNotifikasiProvider);
+
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _screens,
-      ),
+      body: showNotif
+          ? const NotifikasiScreen()
+          : IndexedStack(
+              index: _selectedIndex,
+              children: _screens,
+            ),
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
@@ -92,11 +101,19 @@ class _PekerjaShellScreenState extends State<PekerjaShellScreen> {
     required String label,
     required int index,
   }) {
-    final isSelected = _selectedIndex == index;
+    final showNotif = ref.watch(showNotifikasiProvider);
+    // Tidak ada tab yang aktif saat notifikasi ditampilkan
+    final isSelected = !showNotif && _selectedIndex == index;
 
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _selectedIndex = index),
+        onTap: () {
+          // Kalau sedang di notifikasi, tutup dulu lalu switch tab
+          if (ref.read(showNotifikasiProvider)) {
+            ref.read(showNotifikasiProvider.notifier).state = false;
+          }
+          setState(() => _selectedIndex = index);
+        },
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),

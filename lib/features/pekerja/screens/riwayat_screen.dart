@@ -6,6 +6,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/transaction_card.dart';
 import '../widgets/filter_chip_row.dart';
+import '../providers/ui_provider.dart';
 
 /// Halaman Riwayat Transaksi.
 /// Menampilkan daftar transaksi hari ini dengan filter metode pembayaran.
@@ -49,7 +50,9 @@ class RiwayatScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.notifications_outlined, size: 26),
             color: AppColors.textPrimary,
-            onPressed: () {},
+            onPressed: () {
+              ref.read(showNotifikasiProvider.notifier).state = true;
+            },
           ),
           const SizedBox(width: 4),
         ],

@@ -11,6 +11,7 @@ import '../widgets/pilih_bahan_bottom_sheet.dart';
 import '../widgets/order_review_sheet.dart';
 import '../widgets/payment_method_sheet.dart';
 import '../widgets/transaction_success_dialog.dart';
+import '../providers/ui_provider.dart';
 
 /// Halaman Kasir (Point of Sale).
 /// Menampilkan daftar produk berdasarkan kategori,
@@ -63,7 +64,9 @@ class KasirScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.notifications_outlined, size: 26),
             color: AppColors.textPrimary,
-            onPressed: () {},
+            onPressed: () {
+              ref.read(showNotifikasiProvider.notifier).state = true;
+            },
           ),
           const SizedBox(width: 4),
         ],
