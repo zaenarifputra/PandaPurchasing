@@ -51,7 +51,7 @@ dependencies:
 
   # State Management
   flutter_riverpod: ^2.5.1
-  riverpod_annotation: ^2.3.5
+  # riverpod_annotation: ^2.3.5  # Temporarily disabled (depends on riverpod_generator)
 
   # Supabase
   supabase_flutter: ^2.5.6
@@ -74,12 +74,14 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
-  riverpod_generator: ^2.4.0
+  # riverpod_generator: ^2.4.0  # Temporarily disabled (depends on custom_lint)
   build_runner: ^2.4.9
-  custom_lint: ^0.6.4
-  riverpod_lint: ^2.3.10
+  # custom_lint: ^0.6.4  # Temporarily disabled due to Dart SDK compatibility
+  # riverpod_lint: ^2.3.10  # Temporarily disabled due to Dart SDK compatibility
   freezed: ^2.5.2
   json_serializable: ^6.8.0
+  flutter_native_splash: ^2.4.0
+  flutter_launcher_icons: ^0.13.1
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -121,3 +123,50 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Flutter Native Splash Configuration
+# Native splash dengan logo panda icon yang rapih
+flutter_native_splash:
+  # Background color (putih solid)
+  color: "#FFFFFF"
+  
+  # Logo panda icon untuk splash awal - SEMUA menggunakan panda-icon-removebg
+  image: assets/images/panda-icon-removebg.png
+  
+  # Dark mode
+  color_dark: "#FFFFFF"
+  image_dark: assets/images/panda-icon-removebg.png
+  
+  # Android 12+ specific - JUGA menggunakan panda-icon-removebg
+  android_12:
+    color: "#FFFFFF"
+    image: assets/images/panda-icon-removebg.png
+    icon_background_color: "#FFFFFF"
+  
+  # iOS specific
+  ios: true
+  
+  # Web specific  
+  web: false
+  
+  # Android specific
+  android: true
+  
+  # Fullscreen mode
+  fullscreen: true
+  
+  # Image positioning
+  android_gravity: center
+  ios_content_mode: center
+
+# Flutter Launcher Icons Configuration
+# App icon menggunakan panda mascot
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/panda_mascot.png"
+  # Untuk Android adaptive icon
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/panda_mascot.png"
+  # Remove alpha channel untuk compatibility
+  remove_alpha_ios: true

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 // import 'package:supabase_flutter/supabase_flutter.dart';
@@ -39,26 +40,36 @@ class MyApp extends ConsumerWidget {
     // Watch router provider
     final router = ref.watch(routerProvider);
 
-    return MaterialApp.router(
-      title: 'Panda Purchasing',
-      debugShowCheckedModeBanner: false,
+    // Wrap with ScreenUtilInit for responsive design
+    return ScreenUtilInit(
+      // Design size (base design dari Figma atau mockup)
+      // Gunakan ukuran layar standar: 375x812 (iPhone X/11/12/13)
+      designSize: const Size(375, 812),
+      minTextAdapt: true,
+      splitScreenMode: true,
+      builder: (context, child) {
+        return MaterialApp.router(
+          title: 'Panda Purchasing',
+          debugShowCheckedModeBanner: false,
 
-      // Locale
-      locale: const Locale('id', 'ID'),
-      supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+          // Locale
+          locale: const Locale('id', 'ID'),
+          supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
 
-      // Localization delegates
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+          // Localization delegates
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
 
-      // Theme
-      theme: AppTheme.lightTheme,
+          // Theme
+          theme: AppTheme.lightTheme,
 
-      // Router configuration
-      routerConfig: router,
+          // Router configuration
+          routerConfig: router,
+        );
+      },
     );
   }
 }

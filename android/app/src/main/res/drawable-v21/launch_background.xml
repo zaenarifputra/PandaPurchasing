@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="?android:colorBackground" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+    <!-- Background putih -->
+    <item>
+        <bitmap android:gravity="fill" android:src="@drawable/background"/>
+    </item>
+    <!-- Logo panda icon dengan rasio aspek 990:1231 (width:height) -->
+    <!-- Ukuran diperkecil menjadi 100dp x 124dp agar SELURUH gambar terlihat dengan ruang yang cukup -->
+    <item 
+        android:width="100dp"
+        android:height="124dp"
+        android:gravity="center">
+        <bitmap 
+            android:gravity="center" 
+            android:src="@drawable/splash"/>
+    </item>
 </layer-list>

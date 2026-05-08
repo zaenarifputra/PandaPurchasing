@@ -18,6 +18,8 @@ class StorageKeys {
   static const String rememberMe = 'remember_me';
   static const String lastLoginTime = 'last_login_time';
   static const String sessionExpiry = 'session_expiry';
+  static const String hasShownWelcome =
+      'has_shown_welcome'; // Track if welcome notification was shown
 
   // Settings Keys
   static const String isDarkMode = 'is_dark_mode';

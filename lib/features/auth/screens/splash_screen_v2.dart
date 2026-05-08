@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/constants/responsive_constants.dart';
 import '../widgets/panda_avatar.dart';
 
 /// Splash Screen - Versi Sederhana
@@ -24,9 +26,9 @@ class _SplashScreenV2State extends State<SplashScreenV2>
   void initState() {
     super.initState();
 
-    // Setup animation controller
+    // Setup animation controller - Durasi 2.8 detik agar splash terlihat dengan baik
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 2500),
+      duration: const Duration(milliseconds: 2600),
       vsync: this,
     );
 
@@ -49,8 +51,8 @@ class _SplashScreenV2State extends State<SplashScreenV2>
   }
 
   Future<void> _navigateToLogin() async {
-    // Delay 3 detik
-    await Future.delayed(const Duration(milliseconds: 3000));
+    // Delay 2.8 detik agar splash terlihat dengan baik
+    await Future.delayed(const Duration(milliseconds: 2800));
 
     // Navigate ke login
     if (mounted) {
@@ -61,10 +63,10 @@ class _SplashScreenV2State extends State<SplashScreenV2>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF5F0), // Cream/beige background
+      backgroundColor: Colors.white, // Background putih
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
+          padding: EdgeInsets.symmetric(horizontal: ResponsiveSpacing.w32),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -72,43 +74,43 @@ class _SplashScreenV2State extends State<SplashScreenV2>
 
               // Panda Avatar with white circle background
               Container(
-                width: 240,
-                height: 240,
+                width: ResponsiveSize.s240,
+                height: ResponsiveSize.s240,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 30,
-                      offset: const Offset(0, 10),
+                      blurRadius: 30.r,
+                      offset: Offset(0, 10.h),
                     ),
                   ],
                 ),
-                child: const Center(child: PandaAvatar(size: 160)),
+                child: Center(child: PandaAvatar(size: ResponsiveSize.s160)),
               ),
 
-              const SizedBox(height: 48),
+              SizedBox(height: ResponsiveSpacing.s48),
 
               // App Name
               Text(
                 'Panda Purchasing',
                 style: AppTextStyles.heading1.copyWith(
                   color: const Color(0xFF8B4513), // Brown color
-                  fontSize: 26,
+                  fontSize: ResponsiveFontSize.f26,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.5,
                 ),
               ),
 
-              const SizedBox(height: 12),
+              SizedBox(height: ResponsiveSpacing.s12),
 
               // Subtitle
               Text(
                 'Fresh ingredients, faster procurement.',
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: Colors.grey[500],
-                  fontSize: 14,
+                  fontSize: ResponsiveFontSize.f14,
                   letterSpacing: 0.3,
                 ),
                 textAlign: TextAlign.center,
@@ -118,21 +120,25 @@ class _SplashScreenV2State extends State<SplashScreenV2>
 
               // Loading Bar (Horizontal Progress Indicator)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
+                padding: EdgeInsets.symmetric(
+                  horizontal: ResponsiveSpacing.w40,
+                ),
                 child: Column(
                   children: [
                     AnimatedBuilder(
                       animation: _animation,
                       builder: (context, child) {
                         return ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(
+                            ResponsiveRadius.r10,
+                          ),
                           child: LinearProgressIndicator(
                             value: _animation.value,
                             backgroundColor: Colors.grey[300],
                             valueColor: AlwaysStoppedAnimation<Color>(
                               AppColors.primary,
                             ),
-                            minHeight: 6,
+                            minHeight: 6.h,
                           ),
                         );
                       },
@@ -145,12 +151,12 @@ class _SplashScreenV2State extends State<SplashScreenV2>
 
               // Version
               Padding(
-                padding: const EdgeInsets.only(bottom: 32),
+                padding: EdgeInsets.only(bottom: ResponsiveSpacing.s32),
                 child: Text(
                   'versi 1.0.0',
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: Colors.grey[400],
-                    fontSize: 12,
+                    fontSize: ResponsiveFontSize.f12,
                     letterSpacing: 0.5,
                   ),
                 ),
