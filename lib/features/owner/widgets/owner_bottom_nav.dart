@@ -29,6 +29,7 @@ class _OwnerBottomNavState extends State<OwnerBottomNav> {
       RouteConstants.dashboardOwner,
       RouteConstants.transaction,
       RouteConstants.restock,
+      RouteConstants.manajemenProduk,
     ];
 
     if (implementedRoutes.contains(route)) {

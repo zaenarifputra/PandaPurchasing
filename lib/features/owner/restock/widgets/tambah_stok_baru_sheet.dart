@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../models/restock_model.dart';
+import '../../../../core/utils/dialog_utils.dart';
 
 /// Bottom sheet untuk menambah stok baru ke daftar restock.
 /// Sesuai desain Figma: "Tambah Stok Baru"
@@ -22,6 +23,7 @@ class TambahStokBaruSheet extends StatefulWidget {
 class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _manualController = TextEditingController();
+  final TextEditingController _jumlahController = TextEditingController(text: '10');
 
   String? _selectedItemId;
   int _jumlah = 10;
@@ -49,11 +51,11 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
       // Tambah dari input manual
       final namaManual = _manualController.text.trim();
       if (namaManual.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Masukkan nama item terlebih dahulu'),
-            backgroundColor: Colors.orange,
-          ),
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Kolom Belum Lengkap',
+          message: 'Masukkan nama item terlebih dahulu.',
         );
         return;
       }
@@ -69,11 +71,11 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
     } else {
       // Tambah dari pilihan menu
       if (_selectedItemId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pilih item bahan baku terlebih dahulu'),
-            backgroundColor: Colors.orange,
-          ),
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Pilihan Belum Lengkap',
+          message: 'Pilih item bahan baku terlebih dahulu.',
         );
         return;
       }
@@ -90,6 +92,7 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
   void dispose() {
     _searchController.dispose();
     _manualController.dispose();
+    _jumlahController.dispose();
     super.dispose();
   }
 
@@ -384,7 +387,10 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                               GestureDetector(
                                 onTap: () {
                                   if (_jumlah > 1) {
-                                    setState(() => _jumlah--);
+                                    setState(() {
+                                      _jumlah--;
+                                      _jumlahController.text = _jumlah.toString();
+                                    });
                                   }
                                 },
                                 child: Container(
@@ -401,18 +407,38 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                                   ),
                                 ),
                               ),
-                              SizedBox(width: 12.w),
-                              Text(
-                                '$_jumlah',
-                                style: GoogleFonts.lexend(
-                                  fontSize: 18.sp,
-                                  fontWeight: FontWeight.w700,
-                                  color: _textPrimary,
+                              SizedBox(width: 8.w),
+                              SizedBox(
+                                width: 40.w,
+                                child: TextField(
+                                  controller: _jumlahController,
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.lexend(
+                                    fontSize: 16.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: _textPrimary,
+                                  ),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(vertical: 4.h),
+                                    border: InputBorder.none,
+                                  ),
+                                  onChanged: (val) {
+                                    setState(() {
+                                      _jumlah = int.tryParse(val) ?? 0;
+                                    });
+                                  },
                                 ),
                               ),
-                              SizedBox(width: 12.w),
+                              SizedBox(width: 8.w),
                               GestureDetector(
-                                onTap: () => setState(() => _jumlah++),
+                                onTap: () {
+                                  setState(() {
+                                    _jumlah++;
+                                    _jumlahController.text = _jumlah.toString();
+                                  });
+                                },
                                 child: Container(
                                   width: 32.w,
                                   height: 32.w,
