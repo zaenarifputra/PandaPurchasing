@@ -12,6 +12,7 @@ import '../features/pekerja/screens/payment_method_screen.dart';
 import '../features/pekerja/screens/transaction_success_screen.dart';
 import '../features/owner/transaction/screens/transaction_screen.dart';
 import '../features/owner/restock/screens/restock_screen.dart';
+import '../features/owner/product/screens/product_screen.dart';
 import '../features/owner/screens/owner_dashboard_screen.dart';
 import '../features/owner/profile/screens/pengaturan_screen.dart';
 import '../features/owner/profile/screens/lupa_password_screen.dart';
@@ -143,6 +144,36 @@ final routerProvider = Provider<GoRouter>((ref) {
             (context, state) => CustomTransitionPage(
               key: state.pageKey,
               child: const RestockScreen(),
+              transitionDuration: const Duration(milliseconds: 250),
+              transitionsBuilder: (
+                context,
+                animation,
+                secondaryAnimation,
+                child,
+              ) {
+                const begin = Offset(0.0, 0.0);
+                const end = Offset.zero;
+                const curve = Curves.easeInOut;
+                var tween = Tween(
+                  begin: begin,
+                  end: end,
+                ).chain(CurveTween(curve: curve));
+                return SlideTransition(
+                  position: animation.drive(tween),
+                  child: child,
+                );
+              },
+            ),
+      ),
+
+      // Owner Product Management
+      GoRoute(
+        path: RouteConstants.manajemenProduk,
+        name: 'manajemen-produk',
+        pageBuilder:
+            (context, state) => CustomTransitionPage(
+              key: state.pageKey,
+              child: const ProductScreen(),
               transitionDuration: const Duration(milliseconds: 250),
               transitionsBuilder: (
                 context,

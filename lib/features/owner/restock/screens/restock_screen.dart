@@ -7,6 +7,7 @@ import '../../widgets/owner_app_bar.dart';
 import '../widgets/restock_item_card.dart';
 import '../widgets/riwayat_restock_card.dart';
 import '../widgets/tambah_stok_baru_sheet.dart';
+import '../../../../core/utils/dialog_utils.dart';
 
 /// Layar Manajemen Restock
 ///
@@ -68,6 +69,61 @@ class _RestockScreenState extends State<RestockScreen>
     if (_restockItems[index].jumlahRestock > 0) {
       setState(() => _restockItems[index].jumlahRestock--);
     }
+  }
+
+  void _confirmDelete(int index) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
+        title: Text(
+          'Hapus Item',
+          style: GoogleFonts.lexend(
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF1E1E1E),
+          ),
+        ),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus item ini dari daftar?',
+          style: GoogleFonts.lexend(
+            color: const Color(0xFF534341),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.lexend(color: Colors.grey[600]),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              setState(() {
+                _restockItems.removeAt(index);
+              });
+              AppDialogs.showStatusDialog(
+                context,
+                isSuccess: true,
+                title: 'Dihapus',
+                message: 'Item berhasil dihapus dari daftar.',
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _primaryRed,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+            ),
+            child: Text(
+              'Hapus',
+              style: GoogleFonts.lexend(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ============================================================
@@ -429,38 +485,18 @@ class _RestockScreenState extends State<RestockScreen>
   }
 
   void _showSuccessSnackbar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle, color: Colors.white),
-            SizedBox(width: 8.w),
-            Expanded(
-              child: Text(
-                message,
-                style: GoogleFonts.lexend(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: Colors.green[700],
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.r),
-        ),
-        margin: EdgeInsets.all(16.w),
-        duration: const Duration(seconds: 3),
-      ),
+    AppDialogs.showStatusDialog(
+      context,
+      isSuccess: true,
+      title: 'Berhasil',
+      message: message,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFFEF5F5),
       appBar: _buildAppBar(),
       body: TabBarView(
         controller: _tabController,
@@ -483,86 +519,68 @@ class _RestockScreenState extends State<RestockScreen>
       unreadCount: 1,
       extraActions: const [],
       bottom: PreferredSize(
-        preferredSize: Size.fromHeight(56.h),
+        preferredSize: Size.fromHeight(64.h),
         child: Container(
-          color: Colors.white,
+          color: const Color(0xFFFEF5F5),
           padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 12.h),
-          child: Row(
-            children: [
-              // ── Tab "Input Restock" – pill kiri, TERPISAH ──
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _switchTab(0),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: EdgeInsets.symmetric(vertical: 10.h),
-                    decoration: BoxDecoration(
-                      color: _activeTab == 0 ? _primaryRed : Colors.grey[100],
-                      borderRadius: BorderRadius.circular(10.r),
-                      // Subtle shadow hanya untuk tab aktif
-                      boxShadow: _activeTab == 0
-                          ? [
-                              BoxShadow(
-                                color: _primaryRed.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      'Input Restock',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.lexend(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w600,
-                        color: _activeTab == 0
-                            ? Colors.white
-                            : _textSecondary,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.grey[200],
+              borderRadius: BorderRadius.circular(30.r),
+            ),
+            padding: EdgeInsets.all(4.w),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => _switchTab(0),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: EdgeInsets.symmetric(vertical: 10.h),
+                      decoration: BoxDecoration(
+                        color: _activeTab == 0 ? _primaryRed : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30.r),
+                      ),
+                      child: Text(
+                        'Input Restock',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.lexend(
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w600,
+                          color: _activeTab == 0
+                              ? Colors.white
+                              : Colors.grey[600],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-
-              // Gap antar pill
-              SizedBox(width: 10.w),
-
-              // ── Tab "Riwayat Restock" – pill kanan, TERPISAH ──
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _switchTab(1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: EdgeInsets.symmetric(vertical: 10.h),
-                    decoration: BoxDecoration(
-                      color: _activeTab == 1 ? _primaryRed : Colors.grey[100],
-                      borderRadius: BorderRadius.circular(10.r),
-                      boxShadow: _activeTab == 1
-                          ? [
-                              BoxShadow(
-                                color: _primaryRed.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      'Riwayat Restock',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.lexend(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w600,
-                        color: _activeTab == 1
-                            ? Colors.white
-                            : _textSecondary,
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => _switchTab(1),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: EdgeInsets.symmetric(vertical: 10.h),
+                      decoration: BoxDecoration(
+                        color: _activeTab == 1 ? _primaryRed : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30.r),
+                      ),
+                      child: Text(
+                        'Riwayat Restock',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.lexend(
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w600,
+                          color: _activeTab == 1
+                              ? Colors.white
+                              : Colors.grey[600],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -584,6 +602,7 @@ class _RestockScreenState extends State<RestockScreen>
               item: _restockItems[index],
               onIncrement: () => _increment(index),
               onDecrement: () => _decrement(index),
+              onDelete: () => _confirmDelete(index),
             );
           },
         ),
@@ -594,37 +613,27 @@ class _RestockScreenState extends State<RestockScreen>
           left: 0,
           right: 0,
           child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 14,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
+            color: const Color(0xFFFEF5F5),
             padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h),
             child: SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: _openTambahRestock,
-                icon: Icon(Icons.add_circle_outline, size: 20.sp),
-                label: Text(
-                  'Tambah Restock',
-                  style: GoogleFonts.lexend(
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryRed,
                   foregroundColor: Colors.white,
-                  padding: EdgeInsets.symmetric(vertical: 14.h),
+                  padding: EdgeInsets.symmetric(vertical: 16.h),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12.r),
+                  ),
+                ),
+                child: Text(
+                  'Tambah Restock',
+                  style: GoogleFonts.lexend(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
                 ),
               ),
