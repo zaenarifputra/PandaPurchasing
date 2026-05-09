@@ -10,6 +10,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../models/auth_state_model.dart';
 import '../../../data/services/storage_service.dart';
 import '../widgets/owner_bottom_nav.dart';
+import '../widgets/owner_app_bar.dart';
 
 /// Owner Dashboard Screen
 ///
@@ -117,49 +118,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.pink[50],
-                shape: BoxShape.circle,
-              ),
-              padding: const EdgeInsets.all(6),
-              child: Image.asset(
-                'assets/images/panda_mascot.png',
-                fit: BoxFit.contain,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Dashboard',
-              style: AppTextStyles.heading2.copyWith(
-                color: Colors.red[700],
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.notifications_outlined, color: Colors.grey[800]),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Notifikasi - Coming Soon')),
-              );
-            },
-          ),
-          IconButton(
-            icon: Icon(Icons.logout, color: Colors.grey[800]),
-            onPressed: () => _showLogoutDialog(context, ref),
-          ),
-        ],
-      ),
+      appBar: const OwnerAppBar(title: 'Dashboard'),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

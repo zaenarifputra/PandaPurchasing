@@ -8,6 +8,7 @@ import '../widgets/transaction_summary_card.dart';
 import '../widgets/transaction_detail_modal.dart';
 import '../../../../models/transaction_model.dart';
 import '../../widgets/owner_bottom_nav.dart';
+import '../../widgets/owner_app_bar.dart';
 
 class TransactionScreen extends StatefulWidget {
   const TransactionScreen({super.key});
@@ -283,42 +284,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.pink[50],
-                shape: BoxShape.circle,
-              ),
-              padding: const EdgeInsets.all(6),
-              child: Image.asset(
-                'assets/images/panda_mascot.png',
-                fit: BoxFit.contain,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Riwayat Transaksi',
-              style: GoogleFonts.lexend(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFFB71C1C),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined, color: Colors.black),
-            onPressed: () {},
-          ),
-        ],
-      ),
+      appBar: const OwnerAppBar(title: 'Riwayat Transaksi'),
       body: Column(
         children: [
           // Filter Chips

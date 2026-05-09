@@ -18,6 +18,10 @@ class RouteConstants {
   static const String stokRusakHistory = '/dashboard/owner/stok-rusak/riwayat';
   static const String manajemenProduk = '/dashboard/owner/manajemen-produk';
   static const String transaction = '/dashboard/owner/transaction';
+  static const String pengaturan = '/dashboard/owner/pengaturan';
+  static const String lupaPasswordOwner = '/dashboard/owner/lupa-password';
+  static const String ubahPasswordOwner = '/dashboard/owner/ubah-password';
+  static const String notifikasi = '/dashboard/owner/notifikasi';
 
   // Pekerja Routes (Placeholder - akan dikerjakan tim lain)
   static const String dashboardPekerja = '/dashboard/pekerja';
