@@ -7,3 +7,5 @@ final showNotifikasiProvider = StateProvider<bool>((ref) => false);
 /// Provider untuk mengontrol visibility halaman settings.
 final showSettingsProvider = StateProvider<bool>((ref) => false);
 
+/// Provider untuk memastikan notifikasi selamat datang hanya muncul sekali per sesi login.
+final hasShownWelcomeProvider = StateProvider<bool>((ref) => false);
