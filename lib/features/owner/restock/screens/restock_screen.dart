@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../models/restock_model.dart';
@@ -28,12 +29,15 @@ class _RestockScreenState extends State<RestockScreen>
   // State tab aktif (0 = Input, 1 = Riwayat)
   int _activeTab = 0;
 
+  // ScrollController for hiding bottom button on scroll
+  final ScrollController _inputScrollController = ScrollController();
+  bool _isButtonVisible = true;
+
   // Data bahan baku dengan counter – state dikelola di sini
   late List<RestockItem> _restockItems;
   final List<RestockHistory> _riwayatList = List.from(mockRestockHistory);
 
   static const Color _primaryRed = Color(0xFFB71C1C);
-  static const Color _textSecondary = Color(0xFF534341);
 
   @override
   void initState() {
@@ -48,10 +52,26 @@ class _RestockScreenState extends State<RestockScreen>
     _restockItems = mockBahanBaku
         .map((item) => item.copyWith(jumlahRestock: 0))
         .toList();
+    // Listen to scroll direction for hiding bottom button
+    _inputScrollController.addListener(_onInputScroll);
+  }
+
+  void _onInputScroll() {
+    if (_inputScrollController.position.userScrollDirection == ScrollDirection.reverse) {
+      if (_isButtonVisible) {
+        setState(() => _isButtonVisible = false);
+      }
+    } else if (_inputScrollController.position.userScrollDirection == ScrollDirection.forward) {
+      if (!_isButtonVisible) {
+        setState(() => _isButtonVisible = true);
+      }
+    }
   }
 
   @override
   void dispose() {
+    _inputScrollController.removeListener(_onInputScroll);
+    _inputScrollController.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -595,6 +615,7 @@ class _RestockScreenState extends State<RestockScreen>
       children: [
         // List bahan baku
         ListView.builder(
+          controller: _inputScrollController,
           padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 96.h),
           itemCount: _restockItems.length,
           itemBuilder: (context, index) {
@@ -608,32 +629,39 @@ class _RestockScreenState extends State<RestockScreen>
         ),
 
         // ── Bottom Action: SATU tombol "Tambah Restock" ──
-        Positioned(
-          bottom: 0,
+        AnimatedPositioned(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          bottom: _isButtonVisible ? 0 : -80.h,
           left: 0,
           right: 0,
-          child: Container(
-            color: const Color(0xFFFEF5F5),
-            padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _openTambahRestock,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryRed,
-                  foregroundColor: Colors.white,
-                  padding: EdgeInsets.symmetric(vertical: 16.h),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.r),
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: _isButtonVisible ? 1.0 : 0.0,
+            child: Container(
+              color: const Color(0xFFFEF5F5),
+              padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _openTambahRestock,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryRed,
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(vertical: 16.h),
+                    elevation: 4,
+                    shadowColor: _primaryRed.withValues(alpha: 0.4),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
                   ),
-                ),
-                child: Text(
-                  'Tambah Restock',
-                  style: GoogleFonts.lexend(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                  child: Text(
+                    'Tambah Restock',
+                    style: GoogleFonts.lexend(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),

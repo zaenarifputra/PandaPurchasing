@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../models/product_model.dart';
 import '../widgets/product_list_card.dart';
@@ -17,6 +18,35 @@ class ProductScreen extends StatefulWidget {
 class _ProductScreenState extends State<ProductScreen> {
   // Using the mock data
   final List<ProductCategory> _categories = mockProductCategories;
+
+  // ScrollController to detect scroll direction for hiding button
+  final ScrollController _scrollController = ScrollController();
+  bool _isButtonVisible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
+      if (_isButtonVisible) {
+        setState(() => _isButtonVisible = false);
+      }
+    } else if (_scrollController.position.userScrollDirection == ScrollDirection.forward) {
+      if (!_isButtonVisible) {
+        setState(() => _isButtonVisible = true);
+      }
+    }
+  }
 
   void _showAddProductSheet() {
     showModalBottomSheet(
@@ -48,6 +78,7 @@ class _ProductScreenState extends State<ProductScreen> {
         children: [
           // Content List
           ListView.builder(
+            controller: _scrollController,
             padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 100.h),
             itemCount: _categories.length,
             itemBuilder: (context, index) {
@@ -62,47 +93,36 @@ class _ProductScreenState extends State<ProductScreen> {
             },
           ),
           
-          // Floating Bottom Button
-          Positioned(
+          // Floating Bottom Button — hide on scroll down
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
             left: 24.w,
             right: 24.w,
-            bottom: 24.h,
-            child: ElevatedButton(
-              onPressed: _showAddProductSheet,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB71C1C), // Red
-                foregroundColor: Colors.white,
-                padding: EdgeInsets.symmetric(vertical: 16.h),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
+            bottom: _isButtonVisible ? 24.h : -80.h,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: _isButtonVisible ? 1.0 : 0.0,
+              child: ElevatedButton(
+                onPressed: _showAddProductSheet,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFB71C1C),
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.symmetric(vertical: 16.h),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  elevation: 6,
+                  shadowColor: const Color(0xFFB71C1C).withValues(alpha: 0.4),
                 ),
-                elevation: 4,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    padding: EdgeInsets.all(2.w),
-                    child: Icon(
-                      Icons.add, 
-                      size: 16.sp, 
-                      color: const Color(0xFFB71C1C),
-                    ),
+                child: Text(
+                  'Tambah Produk',
+                  style: TextStyle(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'Lexend',
                   ),
-                  SizedBox(width: 8.w),
-                  Text(
-                    'Tambah Produk',
-                    style: TextStyle(
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'Lexend',
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
