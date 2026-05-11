@@ -59,7 +59,9 @@ class _PekerjaDashboardScreenState
 
   void _showWelcomeNotification() {
     final currentUser = ref.read(currentUserProvider);
-    if (currentUser != null) {
+    final hasShown = ref.read(hasShownWelcomeProvider);
+    if (currentUser != null && !hasShown) {
+      ref.read(hasShownWelcomeProvider.notifier).state = true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
@@ -204,7 +206,8 @@ class _PekerjaDashboardScreenState
       surfaceTintColor: Colors.transparent,
       leading: GestureDetector(
         onTap: () {
-          ref.read(showSettingsProvider.notifier).state = true;
+          final currentUser = ref.read(currentUserProvider);
+          _showProfileBottomSheet(context, ref, currentUser);
         },
         child: Padding(
           padding: const EdgeInsets.all(10.0),
@@ -590,5 +593,236 @@ class _PekerjaDashboardScreenState
         ),
       );
     }
+  }
+
+  void _showProfileBottomSheet(BuildContext context, WidgetRef ref, dynamic currentUser) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFFFF7F2),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Handle bar
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                // Avatar
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.2),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.person,
+                    color: Colors.white,
+                    size: 36,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                // Name
+                Text(
+                  currentUser?.namaLengkap ?? 'Budi',
+                  style: AppTextStyles.heading1.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Role Badge
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
+                      ),
+                      child: Text(
+                        'PEKERJA',
+                        style: AppTextStyles.labelSemiBold.copyWith(
+                          fontSize: 10,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Dimsum Bakaran',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 32),
+                // Menu Items
+                _buildBottomSheetMenuItem(
+                  icon: Icons.settings_outlined,
+                  title: 'Pengaturan Profil',
+                  onTap: () {
+                    Navigator.pop(context); // Close bottom sheet
+                    ref.read(showSettingsProvider.notifier).state = true;
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildBottomSheetMenuItem(
+                  icon: Icons.history_outlined,
+                  title: 'Riwayat Aktivitas',
+                  onTap: () {
+                    Navigator.pop(context);
+                    // Navigate to Riwayat tab or specific screen
+                  },
+                ),
+                const SizedBox(height: 24),
+                // Logout Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _handleLogout(context, ref);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.logout, size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Keluar Sesi',
+                          style: AppTextStyles.buttonLarge.copyWith(fontSize: 15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomSheetMenuItem({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF0F0),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: AppColors.primary, size: 20),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                title,
+                style: AppTextStyles.labelSemiBold.copyWith(
+                  fontSize: 14,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _handleLogout(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text('Keluar Sesi', style: AppTextStyles.labelSemiBold),
+            content: Text(
+              'Apakah Anda yakin ingin keluar?',
+              style: AppTextStyles.bodyMedium,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('Batal', style: AppTextStyles.linkPrimary),
+              ),
+              TextButton(
+                onPressed: () async {
+                  Navigator.pop(context);
+                  await ref.read(authProvider.notifier).logout();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Anda telah keluar')),
+                    );
+                    context.go(RouteConstants.login);
+                  }
+                },
+                child: Text(
+                  'Keluar',
+                  style: AppTextStyles.linkPrimary.copyWith(
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+    );
   }
 }
