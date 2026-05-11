@@ -18,6 +18,7 @@ import '../features/owner/profile/screens/pengaturan_screen.dart';
 import '../features/owner/profile/screens/lupa_password_screen.dart';
 import '../features/owner/profile/screens/ubah_password_screen.dart';
 import '../features/owner/notifications/screens/notification_screen.dart';
+import '../features/owner/stok_rusak/screens/stok_rusak_screen.dart';
 
 /// Router Provider
 ///
@@ -144,6 +145,36 @@ final routerProvider = Provider<GoRouter>((ref) {
             (context, state) => CustomTransitionPage(
               key: state.pageKey,
               child: const RestockScreen(),
+              transitionDuration: const Duration(milliseconds: 250),
+              transitionsBuilder: (
+                context,
+                animation,
+                secondaryAnimation,
+                child,
+              ) {
+                const begin = Offset(0.0, 0.0);
+                const end = Offset.zero;
+                const curve = Curves.easeInOut;
+                var tween = Tween(
+                  begin: begin,
+                  end: end,
+                ).chain(CurveTween(curve: curve));
+                return SlideTransition(
+                  position: animation.drive(tween),
+                  child: child,
+                );
+              },
+            ),
+      ),
+
+      // Stok Rusak
+      GoRoute(
+        path: RouteConstants.stokRusak,
+        name: 'stok-rusak',
+        pageBuilder:
+            (context, state) => CustomTransitionPage(
+              key: state.pageKey,
+              child: const StokRusakScreen(),
               transitionDuration: const Duration(milliseconds: 250),
               transitionsBuilder: (
                 context,
