@@ -404,6 +404,7 @@ class KasirScreen extends ConsumerWidget {
       // Show error dialog (matching login error dialog style)
       if (context.mounted) {
         String errorMsg = e.toString().replaceAll('Exception: ', '');
+        debugPrint('[KASIR] Error transaksi: $errorMsg');
         
         // Clean up error messages
         if (errorMsg.contains('Gagal membuat transaksi:')) {
@@ -415,8 +416,7 @@ class KasirScreen extends ConsumerWidget {
           errorMsg = 'Mix harus terdiri dari tepat 4 bahan berbeda';
         } else if (errorMsg.contains('tidak terautentikasi')) {
           errorMsg = 'Sesi login telah berakhir. Silakan login ulang.';
-        } else if (errorMsg.contains('PostgrestException') ||
-            errorMsg.contains('code') && errorMsg.contains('hint')) {
+        } else if (errorMsg.contains('PostgrestException')) {
           errorMsg = 'Terjadi kesalahan server. Silakan coba lagi.';
         }
 

@@ -138,7 +138,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
@@ -188,7 +188,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .eq('user_id', userId)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -204,7 +204,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .eq('status', status)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -221,7 +221,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .gte('created_at', startDate.toIso8601String())
           .lte('created_at', endDate.toIso8601String())
           .order('created_at', ascending: false);

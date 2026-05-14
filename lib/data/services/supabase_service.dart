@@ -108,16 +108,17 @@ class SupabaseService {
 
   // ==================== DATABASE METHODS ====================
 
-  /// Get user by username
+  /// Get user by username (uses RPC to bypass RLS during login)
   Future<Map<String, dynamic>?> getUserByUsername(String username) async {
     try {
-      final response =
-          await client
-              .from('users')
-              .select()
-              .eq('username', username)
-              .maybeSingle();
-      return response;
+      final response = await client.rpc(
+        'get_user_by_username',
+        params: {'p_username': username},
+      );
+      if (response is List && response.isNotEmpty) {
+        return Map<String, dynamic>.from(response[0]);
+      }
+      return null;
     } catch (e) {
       rethrow;
     }

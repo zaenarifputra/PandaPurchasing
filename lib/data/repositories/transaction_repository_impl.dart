@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'transaction_repository.dart';
 import '../../models/transaction_model.dart';
 import '../services/transaction_service.dart';
@@ -97,6 +98,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
           ? 'qris'
           : 'tunai';
 
+      debugPrint('[TRX] Calling RPC buat_transaksi with ${rpcItems.length} items...');
+
       // Panggil RPC — atomic (stok + transaksi dalam 1 operasi)
       final rpcResult = await _transactionService.createTransactionViaRpc(
         userId: transaction.cashierId,
@@ -104,13 +107,34 @@ class TransactionRepositoryImpl implements TransactionRepository {
         metodePembayaran: metodePembayaran,
       );
 
-      // Get full transaction with details dari response RPC
+      debugPrint('[TRX] RPC success: $rpcResult');
+
+      // Construct transaction from RPC result + original data
+      // (skip secondary getTransactionById call to avoid potential failures)
       final transaksiId = rpcResult['transaksi_id'];
-      final fullTransaction = await getTransactionById(
-        transaksiId.toString(),
+      final totalHarga = rpcResult['total_harga'] as int? ?? 0;
+
+      return Transaction(
+        id: transaksiId.toString(),
+        transactionNumber: 'TRX-$transaksiId',
+        transactionDate: DateTime.now(),
+        cashierId: transaction.cashierId,
+        cashierName: transaction.cashierName,
+        paymentMethod: transaction.paymentMethod,
+        status: TransactionStatus.aktif,
+        items: transaction.items.isEmpty
+            ? [
+                TransactionItem(
+                  productId: '0',
+                  productName: 'Pesanan',
+                  quantity: 1,
+                  pricePerItem: totalHarga,
+                ),
+              ]
+            : transaction.items,
       );
-      return fullTransaction;
     } catch (e) {
+      debugPrint('[TRX] Error: $e');
       final msg = e.toString();
       if (msg.contains('Stok') && msg.contains('tidak mencukupi')) {
         rethrow; // Preserve stok error message
@@ -173,6 +197,37 @@ class TransactionRepositoryImpl implements TransactionRepository {
   // Helper methods
   Transaction _mapToTransaction(Map<String, dynamic> json) {
     final users = json['users'] as Map<String, dynamic>;
+    final totalHarga = json['total_harga'] as int? ?? 0;
+
+    // Parse detail_transaksi if available (joined query)
+    List<TransactionItem> items = [];
+    if (json['detail_transaksi'] != null) {
+      final details = json['detail_transaksi'] as List<dynamic>;
+      items = details.map((detail) {
+        final produk = detail['produk'] as Map<String, dynamic>?;
+        final tipe = produk?['tipe'] as String? ?? '';
+        final varian = produk?['varian'] as String? ?? '';
+        return TransactionItem(
+          productId: detail['produk_id'].toString(),
+          productName: _formatProductName(tipe, varian),
+          quantity: detail['qty'] as int? ?? 1,
+          pricePerItem: detail['harga_satuan'] as int? ?? 0,
+        );
+      }).toList();
+    }
+
+    // If no details joined but we have total_harga, create a placeholder item
+    // so totalAmount calculation works
+    if (items.isEmpty && totalHarga > 0) {
+      items = [
+        TransactionItem(
+          productId: '0',
+          productName: 'Pesanan',
+          quantity: 1,
+          pricePerItem: totalHarga,
+        ),
+      ];
+    }
 
     return Transaction(
       id: json['id'].toString(),
@@ -185,7 +240,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
           json['status'] == 'aktif'
               ? TransactionStatus.aktif
               : TransactionStatus.dibatalkan,
-      items: [], // Will be filled in getTransactionById
+      items: items,
       notes: null,
     );
   }
