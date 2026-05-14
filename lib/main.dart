@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-// import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
-// import 'core/constants/api_constants.dart';
+import 'core/constants/api_constants.dart';
 import 'navigation/app_router.dart';
 
 void main() async {
@@ -15,15 +15,12 @@ void main() async {
   // Initialize date formatting for Indonesian locale
   await initializeDateFormatting('id_ID', null);
 
-  // ==================== MOCK MODE (Frontend Only) ====================
-  // Skip Supabase initialization untuk frontend-only mode
-
   // ==================== PRODUCTION MODE (With Backend) ====================
-  // Uncomment ini untuk production dengan Supabase
-  // await Supabase.initialize(
-  //   url: ApiConstants.supabaseUrl,
-  //   anonKey: ApiConstants.supabaseAnonKey,
-  // );
+  // Initialize Supabase
+  await Supabase.initialize(
+    url: ApiConstants.supabaseUrl,
+    anonKey: ApiConstants.supabaseAnonKey,
+  );
 
   // Run app
   runApp(

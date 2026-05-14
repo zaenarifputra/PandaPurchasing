@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../providers/product_provider.dart';
 import '../widgets/product_catalog_item.dart';
+import '../widgets/profile_bottom_sheet.dart';
 import '../providers/ui_provider.dart';
 
 /// Halaman Katalog Produk.
@@ -13,7 +14,9 @@ class ProdukScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final productsByCategory = ref.watch(filteredProductsByCategoryProvider);
+    final productsByCategoryAsync = ref.watch(
+      filteredProductsByCategoryProvider,
+    );
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -23,18 +26,19 @@ class ProdukScreen extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         leading: GestureDetector(
           onTap: () {
-            ref.read(showSettingsProvider.notifier).state = true;
+            showPekerjaProfileBottomSheet(context, ref, null);
           },
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Image.asset(
               'assets/images/panda_mascot.png',
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.pets,
-                color: AppColors.primary,
-                size: 28,
-              ),
+              errorBuilder:
+                  (_, __, ___) => const Icon(
+                    Icons.pets,
+                    color: AppColors.primary,
+                    size: 28,
+                  ),
             ),
           ),
         ),
@@ -63,8 +67,9 @@ class ProdukScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: TextField(
-              onChanged: (val) =>
-                  ref.read(productSearchQueryProvider.notifier).state = val,
+              onChanged:
+                  (val) =>
+                      ref.read(productSearchQueryProvider.notifier).state = val,
               decoration: InputDecoration(
                 hintText: 'Cari menu...',
                 hintStyle: AppTextStyles.inputPlaceholder.copyWith(
@@ -90,17 +95,52 @@ class ProdukScreen extends ConsumerWidget {
 
           // Product catalog
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              children: [
-                for (final entry in productsByCategory.entries) ...[
-                  _buildCategoryHeader(entry.key, entry.value.length),
-                  ...entry.value.map(
-                    (product) => ProductCatalogItem(product: product),
+            child: productsByCategoryAsync.when(
+              data:
+                  (productsByCategory) => ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    children: [
+                      for (final entry in productsByCategory.entries) ...[
+                        _buildCategoryHeader(entry.key, entry.value.length),
+                        ...entry.value.map(
+                          (product) => ProductCatalogItem(product: product),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                ],
-              ],
+              loading:
+                  () => const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
+              error:
+                  (error, stack) => Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          color: AppColors.error,
+                          size: 48,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Gagal memuat produk',
+                          style: AppTextStyles.heading2.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          error.toString(),
+                          style: AppTextStyles.bodyRegular.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
             ),
           ),
         ],

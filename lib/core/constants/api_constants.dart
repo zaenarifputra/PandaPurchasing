@@ -2,9 +2,9 @@ class ApiConstants {
   ApiConstants._();
 
   // Supabase Configuration
-  // TODO: Ganti dengan URL dan Key Supabase Anda
-  static const String supabaseUrl = 'YOUR_SUPABASE_URL';
-  static const String supabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
+  static const String supabaseUrl = 'https://cpprmuwjplayrqezwzlo.supabase.co';
+  static const String supabaseAnonKey =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNwcHJtdXdqcGxheXJxZXp3emxvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NDUwMDEsImV4cCI6MjA5MzIyMTAwMX0.Ww0cS8NqCVQ-5r0duCT2oPzC5PxyrO2hJL9L9JSH-SM';
 
   // API Endpoints
   static const String authEndpoint = '/auth/v1';

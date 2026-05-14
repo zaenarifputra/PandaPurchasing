@@ -1,62 +1,48 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../models/transaction_model.dart';
+import '../../../models/transaction_model.dart';
+import '../../../providers/transaction_provider.dart' as global;
 
-/// Dummy data riwayat transaksi sesuai Figma
-final _dummyTransactions = <Transaction>[
-  Transaction(
-    orderId: '#0042',
-    status: 'Aktif',
-    paymentMethod: 'Tunai',
-    timestamp: DateTime(2026, 4, 22, 14, 20),
-    items: const [
-      TransactionItem(name: 'Bawang Merah (5kg)', price: 125000),
-      TransactionItem(name: 'Cabai Rawit (2kg)', price: 140000),
-      TransactionItem(name: 'Minyak Goreng (10L)', price: 180000),
-    ],
-  ),
-  Transaction(
-    orderId: '#0042',
-    status: 'Aktif',
-    paymentMethod: 'QRIS',
-    timestamp: DateTime(2026, 4, 22, 11, 5),
-    items: const [
-      TransactionItem(name: 'Daging Sapi Prime (3kg)', price: 540000),
-    ],
-  ),
-  Transaction(
-    orderId: '#0042',
-    status: 'Dibatalkan',
-    paymentMethod: 'QRIS',
-    timestamp: DateTime(2026, 4, 22, 9, 45),
-    items: const [
-      TransactionItem(name: 'Ayam Potong (10 ekor)', price: 450000),
-    ],
-  ),
-  Transaction(
-    orderId: '#0042',
-    status: 'Aktif',
-    paymentMethod: 'QRIS',
-    timestamp: DateTime(2026, 4, 22, 8, 15),
-    items: const [
-      TransactionItem(name: 'Susu UHT (12 Box)', price: 216000),
-      TransactionItem(name: 'Telur Ayam (2 Peti)', price: 580000),
-    ],
-  ),
-];
+// Re-export providers from global transaction_provider
+// This maintains backward compatibility with existing code
 
 /// Provider: semua transaksi
-final allTransactionsProvider = Provider<List<Transaction>>((ref) {
-  return _dummyTransactions;
-});
+final allTransactionsProvider = global.allTransactionsProvider;
 
 /// Provider: filter method aktif
 final transactionFilterProvider = StateProvider<String>((ref) => 'Semua');
 
 /// Provider: transaksi yang sudah difilter
-final filteredTransactionsProvider = Provider<List<Transaction>>((ref) {
+final filteredTransactionsProvider = Provider<AsyncValue<List<Transaction>>>((
+  ref,
+) {
   final filter = ref.watch(transactionFilterProvider);
-  final all = ref.watch(allTransactionsProvider);
+  final allTransactions = ref.watch(global.allTransactionsProvider);
 
-  if (filter == 'Semua') return all;
-  return all.where((t) => t.paymentMethod == filter).toList();
+  return allTransactions.when(
+    data: (transactions) {
+      if (filter == 'Semua') {
+        return AsyncValue.data(transactions);
+      }
+
+      // Filter by payment method
+      List<Transaction> filtered;
+      if (filter == 'Tunai') {
+        filtered =
+            transactions
+                .where((t) => t.paymentMethod == PaymentMethod.tunai)
+                .toList();
+      } else if (filter == 'QRIS') {
+        filtered =
+            transactions
+                .where((t) => t.paymentMethod == PaymentMethod.qris)
+                .toList();
+      } else {
+        filtered = transactions;
+      }
+
+      return AsyncValue.data(filtered);
+    },
+    loading: () => const AsyncValue.loading(),
+    error: (error, stack) => AsyncValue.error(error, stack),
+  );
 });

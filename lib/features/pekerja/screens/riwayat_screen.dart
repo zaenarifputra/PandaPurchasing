@@ -6,6 +6,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/transaction_card.dart';
 import '../widgets/filter_chip_row.dart';
+import '../widgets/profile_bottom_sheet.dart';
 import '../providers/ui_provider.dart';
 
 /// Halaman Riwayat Transaksi.
@@ -15,7 +16,7 @@ class RiwayatScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transactions = ref.watch(filteredTransactionsProvider);
+    final transactionsAsync = ref.watch(filteredTransactionsProvider);
     final selectedFilter = ref.watch(transactionFilterProvider);
     final now = DateTime.now();
     final dateStr = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
@@ -28,18 +29,19 @@ class RiwayatScreen extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         leading: GestureDetector(
           onTap: () {
-            ref.read(showSettingsProvider.notifier).state = true;
+            showPekerjaProfileBottomSheet(context, ref, null);
           },
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Image.asset(
               'assets/images/panda_mascot.png',
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.pets,
-                color: AppColors.primary,
-                size: 28,
-              ),
+              errorBuilder:
+                  (_, __, ___) => const Icon(
+                    Icons.pets,
+                    color: AppColors.primary,
+                    size: 28,
+                  ),
             ),
           ),
         ),
@@ -103,44 +105,83 @@ class RiwayatScreen extends ConsumerWidget {
             FilterChipRow(
               filters: const ['Semua', 'Tunai', 'QRIS'],
               selected: selectedFilter,
-              onSelected: (val) =>
-                  ref.read(transactionFilterProvider.notifier).state = val,
+              onSelected:
+                  (val) =>
+                      ref.read(transactionFilterProvider.notifier).state = val,
             ),
 
             const SizedBox(height: 16),
 
             // Transaction list
             Expanded(
-              child: transactions.isEmpty
-                  ? Center(
+              child: transactionsAsync.when(
+                data:
+                    (transactions) =>
+                        transactions.isEmpty
+                            ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.receipt_long_outlined,
+                                    size: 48,
+                                    color: AppColors.textSecondary.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Belum ada transaksi',
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                            : ListView.builder(
+                              itemCount: transactions.length,
+                              itemBuilder: (context, index) {
+                                return TransactionCard(
+                                  transaction: transactions[index],
+                                );
+                              },
+                            ),
+                loading:
+                    () => const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                error:
+                    (error, stack) => Center(
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            Icons.receipt_long_outlined,
+                          const Icon(
+                            Icons.error_outline,
+                            color: AppColors.error,
                             size: 48,
-                            color: AppColors.textSecondary.withValues(
-                              alpha: 0.3,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Gagal memuat transaksi',
+                            style: AppTextStyles.heading2.copyWith(
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
                           Text(
-                            'Belum ada transaksi',
-                            style: AppTextStyles.bodyMedium.copyWith(
+                            error.toString(),
+                            style: AppTextStyles.bodyRegular.copyWith(
                               color: AppColors.textSecondary,
                             ),
+                            textAlign: TextAlign.center,
                           ),
                         ],
                       ),
-                    )
-                  : ListView.builder(
-                      itemCount: transactions.length,
-                      itemBuilder: (context, index) {
-                        return TransactionCard(
-                          transaction: transactions[index],
-                        );
-                      },
                     ),
+              ),
             ),
           ],
         ),

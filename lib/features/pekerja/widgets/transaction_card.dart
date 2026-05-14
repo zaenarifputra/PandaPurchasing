@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../models/transaction_model.dart';
+import '../../../models/transaction_model.dart';
 
 /// Widget kartu transaksi untuk halaman Riwayat.
 /// Menampilkan Order ID, status badge, waktu, metode pembayaran,
@@ -13,7 +13,7 @@ class TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isActive = transaction.status == 'Aktif';
+    final isActive = transaction.status == TransactionStatus.aktif;
     final statusColor =
         isActive ? const Color(0xFF059669) : const Color(0xFFEF4444);
     final statusBg =
@@ -53,7 +53,7 @@ class TransactionCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    transaction.orderId,
+                    transaction.transactionNumber,
                     style: AppTextStyles.labelSemiBold.copyWith(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -76,7 +76,11 @@ class TransactionCard extends StatelessWidget {
                     if (!isActive)
                       const Padding(
                         padding: EdgeInsets.only(right: 4),
-                        child: Icon(Icons.close, size: 12, color: Color(0xFFEF4444)),
+                        child: Icon(
+                          Icons.close,
+                          size: 12,
+                          color: Color(0xFFEF4444),
+                        ),
                       ),
                     Text(
                       isActive ? '● Aktif' : 'Dibatalkan',
@@ -97,14 +101,10 @@ class TransactionCard extends StatelessWidget {
           // Timestamp & Method
           Row(
             children: [
-              Icon(
-                Icons.access_time,
-                size: 14,
-                color: AppColors.textSecondary,
-              ),
+              Icon(Icons.access_time, size: 14, color: AppColors.textSecondary),
               const SizedBox(width: 4),
               Text(
-                '${transaction.timestamp.hour.toString().padLeft(2, '0')}:${transaction.timestamp.minute.toString().padLeft(2, '0')} WIB',
+                '${transaction.transactionDate.hour.toString().padLeft(2, '0')}:${transaction.transactionDate.minute.toString().padLeft(2, '0')} WIB',
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -118,7 +118,7 @@ class TransactionCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Metode: ${transaction.paymentMethod}',
+                'Metode: ${transaction.paymentMethod.displayName}',
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -138,7 +138,7 @@ class TransactionCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      item.name,
+                      item.productName,
                       style: AppTextStyles.bodyMedium.copyWith(
                         fontSize: 13,
                         color: AppColors.textPrimary,

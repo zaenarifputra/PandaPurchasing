@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/utils/dialog_utils.dart';
-import '../models/product_model.dart';
+import '../../../../models/product_model.dart';
 
+// TODO: Refactor to use Product model instead of ProductVariant
 class EditProductSheet extends StatefulWidget {
-  final ProductVariant variant;
+  final Product product; // Changed from ProductVariant
 
-  const EditProductSheet({super.key, required this.variant});
+  const EditProductSheet({super.key, required this.product});
 
   @override
   State<EditProductSheet> createState() => _EditProductSheetState();
@@ -21,9 +22,11 @@ class _EditProductSheetState extends State<EditProductSheet> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.variant.name);
-    _descController = TextEditingController(text: widget.variant.description);
-    _priceController = TextEditingController(text: widget.variant.price.toString());
+    _nameController = TextEditingController(text: widget.product.name);
+    _descController = TextEditingController(text: widget.product.description);
+    _priceController = TextEditingController(
+      text: widget.product.price.toString(),
+    );
   }
 
   @override
@@ -64,7 +67,7 @@ class _EditProductSheetState extends State<EditProductSheet> {
               ),
             ),
             SizedBox(height: 24.h),
-            
+
             // Title
             Text(
               'Edit Produk',
@@ -102,8 +105,8 @@ class _EditProductSheetState extends State<EditProductSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  if (_nameController.text.trim().isEmpty || 
-                      _descController.text.trim().isEmpty || 
+                  if (_nameController.text.trim().isEmpty ||
+                      _descController.text.trim().isEmpty ||
                       _priceController.text.trim().isEmpty) {
                     AppDialogs.showStatusDialog(
                       context,
@@ -188,7 +191,10 @@ class _EditProductSheetState extends State<EditProductSheet> {
     );
   }
 
-  Widget _buildTextField({required TextEditingController controller, TextInputType? keyboardType}) {
+  Widget _buildTextField({
+    required TextEditingController controller,
+    TextInputType? keyboardType,
+  }) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,

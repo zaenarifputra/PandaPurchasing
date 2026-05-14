@@ -20,17 +20,14 @@ TransactionItem _$TransactionItemFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$TransactionItem {
+  String get productId => throw _privateConstructorUsedError;
   String get productName => throw _privateConstructorUsedError;
   int get quantity => throw _privateConstructorUsedError;
-  double get pricePerItem => throw _privateConstructorUsedError;
-  double get totalPrice => throw _privateConstructorUsedError;
+  int get pricePerItem => throw _privateConstructorUsedError;
+  List<String> get selectedBahan => throw _privateConstructorUsedError;
 
-  /// Serializes this TransactionItem to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
-
-  /// Create a copy of TransactionItem
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   $TransactionItemCopyWith<TransactionItem> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -42,10 +39,11 @@ abstract class $TransactionItemCopyWith<$Res> {
       _$TransactionItemCopyWithImpl<$Res, TransactionItem>;
   @useResult
   $Res call(
-      {String productName,
+      {String productId,
+      String productName,
       int quantity,
-      double pricePerItem,
-      double totalPrice});
+      int pricePerItem,
+      List<String> selectedBahan});
 }
 
 /// @nodoc
@@ -58,17 +56,20 @@ class _$TransactionItemCopyWithImpl<$Res, $Val extends TransactionItem>
   // ignore: unused_field
   final $Res Function($Val) _then;
 
-  /// Create a copy of TransactionItem
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? productId = null,
     Object? productName = null,
     Object? quantity = null,
     Object? pricePerItem = null,
-    Object? totalPrice = null,
+    Object? selectedBahan = null,
   }) {
     return _then(_value.copyWith(
+      productId: null == productId
+          ? _value.productId
+          : productId // ignore: cast_nullable_to_non_nullable
+              as String,
       productName: null == productName
           ? _value.productName
           : productName // ignore: cast_nullable_to_non_nullable
@@ -80,11 +81,11 @@ class _$TransactionItemCopyWithImpl<$Res, $Val extends TransactionItem>
       pricePerItem: null == pricePerItem
           ? _value.pricePerItem
           : pricePerItem // ignore: cast_nullable_to_non_nullable
-              as double,
-      totalPrice: null == totalPrice
-          ? _value.totalPrice
-          : totalPrice // ignore: cast_nullable_to_non_nullable
-              as double,
+              as int,
+      selectedBahan: null == selectedBahan
+          ? _value.selectedBahan
+          : selectedBahan // ignore: cast_nullable_to_non_nullable
+              as List<String>,
     ) as $Val);
   }
 }
@@ -98,10 +99,11 @@ abstract class _$$TransactionItemImplCopyWith<$Res>
   @override
   @useResult
   $Res call(
-      {String productName,
+      {String productId,
+      String productName,
       int quantity,
-      double pricePerItem,
-      double totalPrice});
+      int pricePerItem,
+      List<String> selectedBahan});
 }
 
 /// @nodoc
@@ -112,17 +114,20 @@ class __$$TransactionItemImplCopyWithImpl<$Res>
       _$TransactionItemImpl _value, $Res Function(_$TransactionItemImpl) _then)
       : super(_value, _then);
 
-  /// Create a copy of TransactionItem
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? productId = null,
     Object? productName = null,
     Object? quantity = null,
     Object? pricePerItem = null,
-    Object? totalPrice = null,
+    Object? selectedBahan = null,
   }) {
     return _then(_$TransactionItemImpl(
+      productId: null == productId
+          ? _value.productId
+          : productId // ignore: cast_nullable_to_non_nullable
+              as String,
       productName: null == productName
           ? _value.productName
           : productName // ignore: cast_nullable_to_non_nullable
@@ -134,11 +139,11 @@ class __$$TransactionItemImplCopyWithImpl<$Res>
       pricePerItem: null == pricePerItem
           ? _value.pricePerItem
           : pricePerItem // ignore: cast_nullable_to_non_nullable
-              as double,
-      totalPrice: null == totalPrice
-          ? _value.totalPrice
-          : totalPrice // ignore: cast_nullable_to_non_nullable
-              as double,
+              as int,
+      selectedBahan: null == selectedBahan
+          ? _value._selectedBahan
+          : selectedBahan // ignore: cast_nullable_to_non_nullable
+              as List<String>,
     ));
   }
 }
@@ -147,26 +152,36 @@ class __$$TransactionItemImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$TransactionItemImpl implements _TransactionItem {
   const _$TransactionItemImpl(
-      {required this.productName,
+      {required this.productId,
+      required this.productName,
       required this.quantity,
       required this.pricePerItem,
-      required this.totalPrice});
+      final List<String> selectedBahan = const []})
+      : _selectedBahan = selectedBahan;
 
   factory _$TransactionItemImpl.fromJson(Map<String, dynamic> json) =>
       _$$TransactionItemImplFromJson(json);
 
   @override
+  final String productId;
+  @override
   final String productName;
   @override
   final int quantity;
   @override
-  final double pricePerItem;
+  final int pricePerItem;
+  final List<String> _selectedBahan;
   @override
-  final double totalPrice;
+  @JsonKey()
+  List<String> get selectedBahan {
+    if (_selectedBahan is EqualUnmodifiableListView) return _selectedBahan;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_selectedBahan);
+  }
 
   @override
   String toString() {
-    return 'TransactionItem(productName: $productName, quantity: $quantity, pricePerItem: $pricePerItem, totalPrice: $totalPrice)';
+    return 'TransactionItem(productId: $productId, productName: $productName, quantity: $quantity, pricePerItem: $pricePerItem, selectedBahan: $selectedBahan)';
   }
 
   @override
@@ -174,24 +189,24 @@ class _$TransactionItemImpl implements _TransactionItem {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$TransactionItemImpl &&
+            (identical(other.productId, productId) ||
+                other.productId == productId) &&
             (identical(other.productName, productName) ||
                 other.productName == productName) &&
             (identical(other.quantity, quantity) ||
                 other.quantity == quantity) &&
             (identical(other.pricePerItem, pricePerItem) ||
                 other.pricePerItem == pricePerItem) &&
-            (identical(other.totalPrice, totalPrice) ||
-                other.totalPrice == totalPrice));
+            const DeepCollectionEquality()
+                .equals(other._selectedBahan, _selectedBahan));
   }
 
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, productName, quantity, pricePerItem, totalPrice);
+  int get hashCode => Object.hash(runtimeType, productId, productName, quantity,
+      pricePerItem, const DeepCollectionEquality().hash(_selectedBahan));
 
-  /// Create a copy of TransactionItem
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
   @pragma('vm:prefer-inline')
   _$$TransactionItemImplCopyWith<_$TransactionItemImpl> get copyWith =>
@@ -208,27 +223,27 @@ class _$TransactionItemImpl implements _TransactionItem {
 
 abstract class _TransactionItem implements TransactionItem {
   const factory _TransactionItem(
-      {required final String productName,
+      {required final String productId,
+      required final String productName,
       required final int quantity,
-      required final double pricePerItem,
-      required final double totalPrice}) = _$TransactionItemImpl;
+      required final int pricePerItem,
+      final List<String> selectedBahan}) = _$TransactionItemImpl;
 
   factory _TransactionItem.fromJson(Map<String, dynamic> json) =
       _$TransactionItemImpl.fromJson;
 
   @override
+  String get productId;
+  @override
   String get productName;
   @override
   int get quantity;
   @override
-  double get pricePerItem;
+  int get pricePerItem;
   @override
-  double get totalPrice;
-
-  /// Create a copy of TransactionItem
-  /// with the given fields replaced by the non-null parameter values.
+  List<String> get selectedBahan;
   @override
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   _$$TransactionItemImplCopyWith<_$TransactionItemImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -242,18 +257,15 @@ mixin _$Transaction {
   String get id => throw _privateConstructorUsedError;
   String get transactionNumber => throw _privateConstructorUsedError;
   DateTime get transactionDate => throw _privateConstructorUsedError;
+  String get cashierId => throw _privateConstructorUsedError;
   String get cashierName => throw _privateConstructorUsedError;
   PaymentMethod get paymentMethod => throw _privateConstructorUsedError;
   TransactionStatus get status => throw _privateConstructorUsedError;
   List<TransactionItem> get items => throw _privateConstructorUsedError;
-  double get totalAmount => throw _privateConstructorUsedError;
+  String? get notes => throw _privateConstructorUsedError;
 
-  /// Serializes this Transaction to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
-
-  /// Create a copy of Transaction
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   $TransactionCopyWith<Transaction> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -268,11 +280,12 @@ abstract class $TransactionCopyWith<$Res> {
       {String id,
       String transactionNumber,
       DateTime transactionDate,
+      String cashierId,
       String cashierName,
       PaymentMethod paymentMethod,
       TransactionStatus status,
       List<TransactionItem> items,
-      double totalAmount});
+      String? notes});
 }
 
 /// @nodoc
@@ -285,19 +298,18 @@ class _$TransactionCopyWithImpl<$Res, $Val extends Transaction>
   // ignore: unused_field
   final $Res Function($Val) _then;
 
-  /// Create a copy of Transaction
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
     Object? id = null,
     Object? transactionNumber = null,
     Object? transactionDate = null,
+    Object? cashierId = null,
     Object? cashierName = null,
     Object? paymentMethod = null,
     Object? status = null,
     Object? items = null,
-    Object? totalAmount = null,
+    Object? notes = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -312,6 +324,10 @@ class _$TransactionCopyWithImpl<$Res, $Val extends Transaction>
           ? _value.transactionDate
           : transactionDate // ignore: cast_nullable_to_non_nullable
               as DateTime,
+      cashierId: null == cashierId
+          ? _value.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String,
       cashierName: null == cashierName
           ? _value.cashierName
           : cashierName // ignore: cast_nullable_to_non_nullable
@@ -328,10 +344,10 @@ class _$TransactionCopyWithImpl<$Res, $Val extends Transaction>
           ? _value.items
           : items // ignore: cast_nullable_to_non_nullable
               as List<TransactionItem>,
-      totalAmount: null == totalAmount
-          ? _value.totalAmount
-          : totalAmount // ignore: cast_nullable_to_non_nullable
-              as double,
+      notes: freezed == notes
+          ? _value.notes
+          : notes // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -348,11 +364,12 @@ abstract class _$$TransactionImplCopyWith<$Res>
       {String id,
       String transactionNumber,
       DateTime transactionDate,
+      String cashierId,
       String cashierName,
       PaymentMethod paymentMethod,
       TransactionStatus status,
       List<TransactionItem> items,
-      double totalAmount});
+      String? notes});
 }
 
 /// @nodoc
@@ -363,19 +380,18 @@ class __$$TransactionImplCopyWithImpl<$Res>
       _$TransactionImpl _value, $Res Function(_$TransactionImpl) _then)
       : super(_value, _then);
 
-  /// Create a copy of Transaction
-  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
     Object? id = null,
     Object? transactionNumber = null,
     Object? transactionDate = null,
+    Object? cashierId = null,
     Object? cashierName = null,
     Object? paymentMethod = null,
     Object? status = null,
     Object? items = null,
-    Object? totalAmount = null,
+    Object? notes = freezed,
   }) {
     return _then(_$TransactionImpl(
       id: null == id
@@ -390,6 +406,10 @@ class __$$TransactionImplCopyWithImpl<$Res>
           ? _value.transactionDate
           : transactionDate // ignore: cast_nullable_to_non_nullable
               as DateTime,
+      cashierId: null == cashierId
+          ? _value.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String,
       cashierName: null == cashierName
           ? _value.cashierName
           : cashierName // ignore: cast_nullable_to_non_nullable
@@ -406,10 +426,10 @@ class __$$TransactionImplCopyWithImpl<$Res>
           ? _value._items
           : items // ignore: cast_nullable_to_non_nullable
               as List<TransactionItem>,
-      totalAmount: null == totalAmount
-          ? _value.totalAmount
-          : totalAmount // ignore: cast_nullable_to_non_nullable
-              as double,
+      notes: freezed == notes
+          ? _value.notes
+          : notes // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -421,11 +441,12 @@ class _$TransactionImpl implements _Transaction {
       {required this.id,
       required this.transactionNumber,
       required this.transactionDate,
+      required this.cashierId,
       required this.cashierName,
       required this.paymentMethod,
       required this.status,
       required final List<TransactionItem> items,
-      required this.totalAmount})
+      this.notes})
       : _items = items;
 
   factory _$TransactionImpl.fromJson(Map<String, dynamic> json) =>
@@ -437,6 +458,8 @@ class _$TransactionImpl implements _Transaction {
   final String transactionNumber;
   @override
   final DateTime transactionDate;
+  @override
+  final String cashierId;
   @override
   final String cashierName;
   @override
@@ -452,11 +475,11 @@ class _$TransactionImpl implements _Transaction {
   }
 
   @override
-  final double totalAmount;
+  final String? notes;
 
   @override
   String toString() {
-    return 'Transaction(id: $id, transactionNumber: $transactionNumber, transactionDate: $transactionDate, cashierName: $cashierName, paymentMethod: $paymentMethod, status: $status, items: $items, totalAmount: $totalAmount)';
+    return 'Transaction(id: $id, transactionNumber: $transactionNumber, transactionDate: $transactionDate, cashierId: $cashierId, cashierName: $cashierName, paymentMethod: $paymentMethod, status: $status, items: $items, notes: $notes)';
   }
 
   @override
@@ -469,32 +492,32 @@ class _$TransactionImpl implements _Transaction {
                 other.transactionNumber == transactionNumber) &&
             (identical(other.transactionDate, transactionDate) ||
                 other.transactionDate == transactionDate) &&
+            (identical(other.cashierId, cashierId) ||
+                other.cashierId == cashierId) &&
             (identical(other.cashierName, cashierName) ||
                 other.cashierName == cashierName) &&
             (identical(other.paymentMethod, paymentMethod) ||
                 other.paymentMethod == paymentMethod) &&
             (identical(other.status, status) || other.status == status) &&
             const DeepCollectionEquality().equals(other._items, _items) &&
-            (identical(other.totalAmount, totalAmount) ||
-                other.totalAmount == totalAmount));
+            (identical(other.notes, notes) || other.notes == notes));
   }
 
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
   int get hashCode => Object.hash(
       runtimeType,
       id,
       transactionNumber,
       transactionDate,
+      cashierId,
       cashierName,
       paymentMethod,
       status,
       const DeepCollectionEquality().hash(_items),
-      totalAmount);
+      notes);
 
-  /// Create a copy of Transaction
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   @override
   @pragma('vm:prefer-inline')
   _$$TransactionImplCopyWith<_$TransactionImpl> get copyWith =>
@@ -513,11 +536,12 @@ abstract class _Transaction implements Transaction {
       {required final String id,
       required final String transactionNumber,
       required final DateTime transactionDate,
+      required final String cashierId,
       required final String cashierName,
       required final PaymentMethod paymentMethod,
       required final TransactionStatus status,
       required final List<TransactionItem> items,
-      required final double totalAmount}) = _$TransactionImpl;
+      final String? notes}) = _$TransactionImpl;
 
   factory _Transaction.fromJson(Map<String, dynamic> json) =
       _$TransactionImpl.fromJson;
@@ -529,6 +553,8 @@ abstract class _Transaction implements Transaction {
   @override
   DateTime get transactionDate;
   @override
+  String get cashierId;
+  @override
   String get cashierName;
   @override
   PaymentMethod get paymentMethod;
@@ -537,12 +563,9 @@ abstract class _Transaction implements Transaction {
   @override
   List<TransactionItem> get items;
   @override
-  double get totalAmount;
-
-  /// Create a copy of Transaction
-  /// with the given fields replaced by the non-null parameter values.
+  String? get notes;
   @override
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(ignore: true)
   _$$TransactionImplCopyWith<_$TransactionImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }

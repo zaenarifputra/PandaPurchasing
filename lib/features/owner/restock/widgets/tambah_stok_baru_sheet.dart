@@ -425,8 +425,17 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                                     border: InputBorder.none,
                                   ),
                                   onChanged: (val) {
+                                    final numVal = int.tryParse(val) ?? 0;
+                                    // Strip leading zeros: "02" → "2"
+                                    final cleanText = numVal.toString();
+                                    if (val != cleanText) {
+                                      _jumlahController.text = cleanText;
+                                      _jumlahController.selection = TextSelection.fromPosition(
+                                        TextPosition(offset: cleanText.length),
+                                      );
+                                    }
                                     setState(() {
-                                      _jumlah = int.tryParse(val) ?? 0;
+                                      _jumlah = numVal;
                                     });
                                   },
                                 ),

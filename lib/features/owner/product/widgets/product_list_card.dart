@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../models/product_model.dart';
+import '../../../../models/product_model.dart';
 
 class ProductCategoryCard extends StatelessWidget {
   final ProductCategory category;
-  final Function(ProductVariant) onEditVariant;
+  final Function(Product) onEditVariant; // Changed from ProductVariant
 
   const ProductCategoryCard({
     super.key,
@@ -38,7 +38,7 @@ class ProductCategoryCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12.r),
               ),
               child: Text(
-                '${category.variants.length} Varian',
+                '${category.products.length} Produk', // Changed from variants
                 style: GoogleFonts.lexend(
                   fontSize: 10.sp,
                   fontWeight: FontWeight.w600,
@@ -49,13 +49,13 @@ class ProductCategoryCard extends StatelessWidget {
           ],
         ),
         SizedBox(height: 12.h),
-        // List Varian
-        ...category.variants.map((variant) {
+        // List Produk (changed from variants)
+        ...category.products.map((product) {
           return Padding(
             padding: EdgeInsets.only(bottom: 12.h),
             child: ProductVariantCard(
-              variant: variant,
-              onEdit: () => onEditVariant(variant),
+              product: product, // Changed from variant
+              onEdit: () => onEditVariant(product),
             ),
           );
         }),
@@ -65,12 +65,12 @@ class ProductCategoryCard extends StatelessWidget {
 }
 
 class ProductVariantCard extends StatelessWidget {
-  final ProductVariant variant;
+  final Product product; // Changed from ProductVariant
   final VoidCallback onEdit;
 
   const ProductVariantCard({
     super.key,
-    required this.variant,
+    required this.product, // Changed from variant
     required this.onEdit,
   });
 
@@ -97,13 +97,13 @@ class ProductVariantCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Info Variant
+          // Info Product
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  variant.name,
+                  product.name,
                   style: GoogleFonts.lexend(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w600,
@@ -112,7 +112,7 @@ class ProductVariantCard extends StatelessWidget {
                 ),
                 SizedBox(height: 4.h),
                 Text(
-                  variant.description,
+                  product.description,
                   style: GoogleFonts.lexend(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w400,
@@ -121,7 +121,11 @@ class ProductVariantCard extends StatelessWidget {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(variant.price),
+                  NumberFormat.currency(
+                    locale: 'id',
+                    symbol: 'Rp ',
+                    decimalDigits: 0,
+                  ).format(product.price),
                   style: GoogleFonts.lexend(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w700,
@@ -131,7 +135,7 @@ class ProductVariantCard extends StatelessWidget {
               ],
             ),
           ),
-          
+
           // Edit Button
           GestureDetector(
             onTap: onEdit,
@@ -141,11 +145,7 @@ class ProductVariantCard extends StatelessWidget {
                 color: const Color(0xFFF5F5F5),
                 borderRadius: BorderRadius.circular(8.r),
               ),
-              child: const Icon(
-                Icons.edit,
-                color: Color(0xFF757575),
-                size: 20,
-              ),
+              child: const Icon(Icons.edit, color: Color(0xFF757575), size: 20),
             ),
           ),
         ],

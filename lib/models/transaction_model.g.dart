@@ -9,19 +9,24 @@ part of 'transaction_model.dart';
 _$TransactionItemImpl _$$TransactionItemImplFromJson(
         Map<String, dynamic> json) =>
     _$TransactionItemImpl(
+      productId: json['productId'] as String,
       productName: json['productName'] as String,
       quantity: (json['quantity'] as num).toInt(),
-      pricePerItem: (json['pricePerItem'] as num).toDouble(),
-      totalPrice: (json['totalPrice'] as num).toDouble(),
+      pricePerItem: (json['pricePerItem'] as num).toInt(),
+      selectedBahan: (json['selectedBahan'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
     );
 
 Map<String, dynamic> _$$TransactionItemImplToJson(
         _$TransactionItemImpl instance) =>
     <String, dynamic>{
+      'productId': instance.productId,
       'productName': instance.productName,
       'quantity': instance.quantity,
       'pricePerItem': instance.pricePerItem,
-      'totalPrice': instance.totalPrice,
+      'selectedBahan': instance.selectedBahan,
     };
 
 _$TransactionImpl _$$TransactionImplFromJson(Map<String, dynamic> json) =>
@@ -29,13 +34,14 @@ _$TransactionImpl _$$TransactionImplFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       transactionNumber: json['transactionNumber'] as String,
       transactionDate: DateTime.parse(json['transactionDate'] as String),
+      cashierId: json['cashierId'] as String,
       cashierName: json['cashierName'] as String,
       paymentMethod: $enumDecode(_$PaymentMethodEnumMap, json['paymentMethod']),
       status: $enumDecode(_$TransactionStatusEnumMap, json['status']),
       items: (json['items'] as List<dynamic>)
           .map((e) => TransactionItem.fromJson(e as Map<String, dynamic>))
           .toList(),
-      totalAmount: (json['totalAmount'] as num).toDouble(),
+      notes: json['notes'] as String?,
     );
 
 Map<String, dynamic> _$$TransactionImplToJson(_$TransactionImpl instance) =>
@@ -43,11 +49,12 @@ Map<String, dynamic> _$$TransactionImplToJson(_$TransactionImpl instance) =>
       'id': instance.id,
       'transactionNumber': instance.transactionNumber,
       'transactionDate': instance.transactionDate.toIso8601String(),
+      'cashierId': instance.cashierId,
       'cashierName': instance.cashierName,
       'paymentMethod': _$PaymentMethodEnumMap[instance.paymentMethod]!,
       'status': _$TransactionStatusEnumMap[instance.status]!,
       'items': instance.items,
-      'totalAmount': instance.totalAmount,
+      'notes': instance.notes,
     };
 
 const _$PaymentMethodEnumMap = {

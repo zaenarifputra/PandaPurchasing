@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../models/product_model.dart';
+import '../../../../models/product_model.dart';
+import '../../../../mock/data/product_mock_data.dart';
 import '../widgets/product_list_card.dart';
 import '../../widgets/owner_app_bar.dart';
 import '../../widgets/owner_bottom_nav.dart';
@@ -37,11 +38,13 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   void _onScroll() {
-    if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
+    if (_scrollController.position.userScrollDirection ==
+        ScrollDirection.reverse) {
       if (_isButtonVisible) {
         setState(() => _isButtonVisible = false);
       }
-    } else if (_scrollController.position.userScrollDirection == ScrollDirection.forward) {
+    } else if (_scrollController.position.userScrollDirection ==
+        ScrollDirection.forward) {
       if (!_isButtonVisible) {
         setState(() => _isButtonVisible = true);
       }
@@ -57,12 +60,12 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
-  void _showEditProductSheet(ProductVariant variant) {
+  void _showEditProductSheet(Product product) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => EditProductSheet(variant: variant),
+      builder: (context) => EditProductSheet(product: product),
     );
   }
 
@@ -70,10 +73,7 @@ class _ProductScreenState extends State<ProductScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: const OwnerAppBar(
-        title: 'Produk',
-        unreadCount: 3,
-      ),
+      appBar: const OwnerAppBar(title: 'Produk', unreadCount: 3),
       body: Stack(
         children: [
           // Content List
@@ -92,7 +92,7 @@ class _ProductScreenState extends State<ProductScreen> {
               );
             },
           ),
-          
+
           // Floating Bottom Button — hide on scroll down
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),

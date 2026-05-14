@@ -50,7 +50,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
                   index: _selectedIndex,
                   children: _screens,
                 ),
-      bottomNavigationBar: showSettings ? null : _buildBottomNavigationBar(),
+      bottomNavigationBar: (showSettings || showNotif) ? null : _buildBottomNavigationBar(),
     );
   }
 

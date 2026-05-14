@@ -27,110 +27,110 @@ class _TransactionScreenState extends State<TransactionScreen> {
       id: '1',
       transactionNumber: '#0042',
       transactionDate: DateTime.now().subtract(const Duration(hours: 2)),
+      cashierId: '2',
       cashierName: 'Siti',
       paymentMethod: PaymentMethod.tunai,
       status: TransactionStatus.aktif,
-      items: [
-        const TransactionItem(
+      items: const [
+        TransactionItem(
+          productId: 'kk-1',
           productName: 'Kukus Kecil',
           quantity: 2,
           pricePerItem: 15000,
-          totalPrice: 30000,
         ),
-        const TransactionItem(
+        TransactionItem(
+          productId: 'kk-2',
           productName: 'Bakar Pedas',
           quantity: 1,
           pricePerItem: 12000,
-          totalPrice: 12000,
         ),
-        const TransactionItem(
+        TransactionItem(
+          productId: 'kk-3',
           productName: 'Es Teh',
           quantity: 3,
           pricePerItem: 5000,
-          totalPrice: 15000,
         ),
       ],
-      totalAmount: 47000,
     ),
     Transaction(
       id: '2',
       transactionNumber: '#0041',
       transactionDate: DateTime.now().subtract(const Duration(hours: 4)),
+      cashierId: '2',
       cashierName: 'Siti',
       paymentMethod: PaymentMethod.qris,
       status: TransactionStatus.aktif,
-      items: [
-        const TransactionItem(
+      items: const [
+        TransactionItem(
+          productId: 'kb-1',
           productName: 'Paket Komplit',
           quantity: 4,
           pricePerItem: 25000,
-          totalPrice: 100000,
         ),
-        const TransactionItem(
+        TransactionItem(
+          productId: 'kb-2',
           productName: 'Kerupuk Kaleng',
           quantity: 2,
           pricePerItem: 14250,
-          totalPrice: 28500,
         ),
       ],
-      totalAmount: 128500,
     ),
     Transaction(
       id: '3',
       transactionNumber: '#0040',
       transactionDate: DateTime.now().subtract(const Duration(hours: 5)),
+      cashierId: '3',
       cashierName: 'Budi',
       paymentMethod: PaymentMethod.tunai,
       status: TransactionStatus.dibatalkan,
-      items: [
-        const TransactionItem(
+      items: const [
+        TransactionItem(
+          productId: 'kk-4',
           productName: 'Nasi Goreng Gila',
           quantity: 1,
           pricePerItem: 25000,
-          totalPrice: 25000,
         ),
       ],
-      totalAmount: 25000,
     ),
     Transaction(
       id: '4',
       transactionNumber: '#0039',
       transactionDate: DateTime.now().subtract(const Duration(hours: 6)),
+      cashierId: '2',
       cashierName: 'Siti',
       paymentMethod: PaymentMethod.tunai,
       status: TransactionStatus.aktif,
-      items: [
-        const TransactionItem(
+      items: const [
+        TransactionItem(
+          productId: 'kb-3',
           productName: 'Kukus Besar',
           quantity: 1,
           pricePerItem: 20000,
-          totalPrice: 20000,
         ),
-        const TransactionItem(
+        TransactionItem(
+          productId: 'mt-1',
           productName: 'Es Jeruk',
           quantity: 1,
           pricePerItem: 12000,
-          totalPrice: 12000,
         ),
       ],
-      totalAmount: 32000,
     ),
     Transaction(
       id: '5',
       transactionNumber: '#0038',
       transactionDate: DateTime.now().subtract(const Duration(hours: 7)),
+      cashierId: '3',
       cashierName: 'Budi',
       paymentMethod: PaymentMethod.qris,
       status: TransactionStatus.aktif,
-      items: [
-        const TransactionItem(
+      items: const [
+        TransactionItem(
+          productId: 'ao-1',
           productName: 'Sate Maranggi',
           quantity: 10,
           pricePerItem: 4000,
-          totalPrice: 40000,
         ),
       ],
-      totalAmount: 40000,
     ),
   ];
 
@@ -146,7 +146,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
   double get _totalToday {
     return _filteredTransactions
         .where((t) => t.status == TransactionStatus.aktif)
-        .fold(0, (sum, t) => sum + t.totalAmount);
+        .fold(0.0, (sum, t) => sum + t.totalAmount);
   }
 
   int get _transactionCount {

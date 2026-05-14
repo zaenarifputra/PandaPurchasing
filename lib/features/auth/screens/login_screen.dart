@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/route_constants.dart';
-import '../../../core/constants/responsive_constants.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../models/auth_state_model.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/panda_avatar.dart';
-import '../widgets/auth_error_banner.dart';
 import '../../../shared/widgets/loading_overlay.dart';
 
 /// Login Screen
@@ -142,6 +139,114 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
+  void _showErrorDialog(String message) {
+    // Extract clean error message
+    String cleanMessage = message;
+
+    // Remove technical error details
+    if (message.contains('Exception:')) {
+      cleanMessage = message.split('Exception:').last.trim();
+    }
+    if (message.contains('Login gagal:')) {
+      cleanMessage = message.split('Login gagal:').last.trim();
+    }
+
+    // Simplify common error messages
+    if (cleanMessage.contains('Invalid login credentials') ||
+        cleanMessage.contains('Username atau password salah')) {
+      cleanMessage = 'Username atau password salah';
+    } else if (cleanMessage.contains('Username tidak ditemukan')) {
+      cleanMessage = 'Username tidak ditemukan';
+    } else if (cleanMessage.contains('tidak aktif')) {
+      cleanMessage = 'Akun Anda tidak aktif. Hubungi admin.';
+    } else if (cleanMessage.contains('PostgrestException') ||
+        cleanMessage.contains('code') ||
+        cleanMessage.contains('hint')) {
+      cleanMessage = 'Terjadi kesalahan. Silakan coba lagi.';
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Icon
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red[50],
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.error_outline,
+                      color: Colors.red[700],
+                      size: 40,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Title
+                  Text(
+                    'Login Gagal',
+                    style: AppTextStyles.heading2.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  // Content
+                  Text(
+                    cleanMessage,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  // Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(dialogContext);
+                        // Clear error after closing dialog
+                        ref.read(authProvider.notifier).clearError();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red[600],
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        'OK',
+                        style: AppTextStyles.labelSemiBold.copyWith(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
@@ -158,7 +263,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           }
         },
         error: (message) {
-          // Error banner will show automatically
+          // Show error dialog instead of banner
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _showErrorDialog(message);
+          });
         },
         orElse: () {},
       );
@@ -208,15 +316,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
 
                         const SizedBox(height: 32),
-
-                        // Error Banner
-                        if (authState is AuthStateError)
-                          AuthErrorBanner(
-                            message: authState.message,
-                            onDismiss: () {
-                              ref.read(authProvider.notifier).clearError();
-                            },
-                          ),
 
                         // Username Field
                         CustomTextField(

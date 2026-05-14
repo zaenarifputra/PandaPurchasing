@@ -5,6 +5,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../providers/notification_provider.dart';
 import '../providers/ui_provider.dart';
 import '../widgets/notification_item_card.dart';
+import '../widgets/profile_bottom_sheet.dart';
 
 /// Halaman Notifikasi Pekerja.
 /// Menampilkan alerts terbaru: restock, pesanan masuk, shift selesai, jadwal.
@@ -23,19 +24,19 @@ class NotifikasiScreen extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         leading: GestureDetector(
           onTap: () {
-            ref.read(showNotifikasiProvider.notifier).state = false;
-            ref.read(showSettingsProvider.notifier).state = true;
+            showPekerjaProfileBottomSheet(context, ref, null);
           },
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Image.asset(
               'assets/images/panda_mascot.png',
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.pets,
-                color: AppColors.primary,
-                size: 28,
-              ),
+              errorBuilder:
+                  (_, __, ___) => const Icon(
+                    Icons.pets,
+                    color: AppColors.primary,
+                    size: 28,
+                  ),
             ),
           ),
         ),

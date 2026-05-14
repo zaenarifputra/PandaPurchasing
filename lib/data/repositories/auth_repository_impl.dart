@@ -32,14 +32,17 @@ class AuthRepositoryImpl implements AuthRepository {
         throw Exception('Username tidak ditemukan');
       }
 
-      // 2. Get email dari user data
-      final email = userData['email'] as String?;
-
-      if (email == null || email.isEmpty) {
-        throw Exception('User tidak memiliki email. Hubungi admin.');
+      // 2. Check if user is active
+      final isActive = userData['is_active'] as bool? ?? false;
+      if (!isActive) {
+        throw Exception('Akun Anda tidak aktif. Hubungi admin.');
       }
 
-      // 3. Login dengan email dan password
+      // 3. Generate email dari username untuk Supabase Auth
+      // Karena tabel users tidak punya kolom email, kita gunakan username@pandapurchasing.local
+      final email = '$username@pandapurchasing.local';
+
+      // 4. Login dengan email dan password
       final authResponse = await _supabaseService.signInWithPassword(
         email: email,
         password: password,
@@ -49,11 +52,11 @@ class AuthRepositoryImpl implements AuthRepository {
         throw Exception('Login gagal');
       }
 
-      // 4. Get access token dan refresh token
+      // 5. Get access token dan refresh token
       final accessToken = authResponse.session?.accessToken ?? '';
       final refreshToken = authResponse.session?.refreshToken ?? '';
 
-      // 5. Create session
+      // 6. Create session
       await _sessionService.createSession(
         userId: authResponse.user!.id,
         accessToken: accessToken,
@@ -61,11 +64,15 @@ class AuthRepositoryImpl implements AuthRepository {
         rememberMe: true,
       );
 
-      // 6. Convert to UserModel
+      // 7. Convert to UserModel
       final user = UserModel.fromJson(userData);
 
       return user;
     } on AuthException catch (e) {
+      // Handle specific auth errors
+      if (e.message.contains('Invalid login credentials')) {
+        throw Exception('Username atau password salah');
+      }
       throw Exception('Login gagal: ${e.message}');
     } catch (e) {
       throw Exception('Login gagal: ${e.toString()}');
@@ -89,18 +96,10 @@ class AuthRepositoryImpl implements AuthRepository {
         throw Exception('Username sudah digunakan');
       }
 
-      // 2. Validasi email belum digunakan (jika ada)
-      if (email != null && email.isNotEmpty) {
-        final isEmailExists = await _supabaseService.isEmailExists(email);
-        if (isEmailExists) {
-          throw Exception('Email sudah digunakan');
-        }
-      }
+      // 2. Generate email untuk Supabase Auth (karena tabel users tidak punya kolom email)
+      final userEmail = '$username@pandapurchasing.local';
 
-      // 3. Generate email jika tidak ada (untuk Supabase auth)
-      final userEmail = email ?? '$username@pandapurchasing.local';
-
-      // 4. Register ke Supabase Auth
+      // 3. Register ke Supabase Auth
       final authResponse = await _supabaseService.signUp(
         email: userEmail,
         password: password,
@@ -111,16 +110,19 @@ class AuthRepositoryImpl implements AuthRepository {
         throw Exception('Registrasi gagal');
       }
 
-      // 5. Insert user data ke database
+      // 4. Hash password untuk disimpan di database
+      // Note: Dalam production, gunakan bcrypt atau argon2
+      // Untuk sementara kita simpan hash sederhana
+      final passwordHash = password.hashCode.toString();
+
+      // 5. Insert user data ke database (sesuai schema: id, username, password_hash, role, nama_lengkap, is_active)
       final userData = await _supabaseService.insertUser({
         'id': authResponse.user!.id,
         'username': username,
+        'password_hash': passwordHash,
         'nama_lengkap': namaLengkap,
-        'email': email,
-        'no_telepon': noTelepon,
         'role': 'pekerja',
         'is_active': true,
-        'created_at': DateTime.now().toIso8601String(),
       });
 
       // 6. Get access token dan refresh token
@@ -149,6 +151,7 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> sendPasswordResetEmail(String email) async {
     try {
+      // Kirim email reset password
       await _supabaseService.resetPasswordForEmail(email);
     } on AuthException catch (e) {
       throw Exception('Gagal mengirim email: ${e.message}');
@@ -163,10 +166,18 @@ class AuthRepositoryImpl implements AuthRepository {
     required String newPassword,
   }) async {
     try {
-      // Note: Token handling akan dilakukan oleh Supabase
-      // User akan diarahkan ke app dengan token di URL
-      // Kita hanya perlu update password
+      // Update password menggunakan Supabase Auth
+      // Token sudah di-handle oleh Supabase melalui deep link
       await _supabaseService.updatePassword(newPassword);
+
+      // Update password_hash di database juga
+      final currentUser = _supabaseService.currentUser;
+      if (currentUser != null) {
+        final passwordHash = newPassword.hashCode.toString();
+        await _supabaseService.updateUser(currentUser.id, {
+          'password_hash': passwordHash,
+        });
+      }
     } on AuthException catch (e) {
       throw Exception('Reset password gagal: ${e.message}');
     } catch (e) {

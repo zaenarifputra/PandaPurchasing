@@ -84,4 +84,12 @@ class AppTextStyles {
     letterSpacing: 0.1,
     height: 20 / 14,
   );
+
+  // Additional Body Styles
+  static TextStyle get bodyRegular => GoogleFonts.lexend(
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    color: AppColors.textSecondary,
+    height: 21 / 14,
+  );
 }

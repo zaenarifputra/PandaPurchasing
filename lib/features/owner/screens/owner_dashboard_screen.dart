@@ -11,6 +11,7 @@ import '../../../models/auth_state_model.dart';
 import '../../../data/services/storage_service.dart';
 import '../widgets/owner_bottom_nav.dart';
 import '../widgets/owner_app_bar.dart';
+import '../dashboard/screens/all_stock_screen.dart';
 
 /// Owner Dashboard Screen
 ///
@@ -444,9 +445,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             ),
             TextButton(
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Lihat Semua Stok - Coming Soon'),
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AllStockScreen(),
                   ),
                 );
               },

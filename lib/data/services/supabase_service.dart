@@ -76,11 +76,29 @@ class SupabaseService {
     }
   }
 
-  /// Update password dengan token
+  /// Update password
   Future<UserResponse> updatePassword(String newPassword) async {
     try {
       final response = await client.auth.updateUser(
         UserAttributes(password: newPassword),
+      );
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Verify OTP for password reset
+  Future<AuthResponse> verifyOTP({
+    required String email,
+    required String token,
+    required OtpType type,
+  }) async {
+    try {
+      final response = await client.auth.verifyOTP(
+        email: email,
+        token: token,
+        type: type,
       );
       return response;
     } catch (e) {
@@ -154,21 +172,6 @@ class SupabaseService {
               .from('users')
               .select('id')
               .eq('username', username)
-              .maybeSingle();
-      return response != null;
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  /// Check if email exists
-  Future<bool> isEmailExists(String email) async {
-    try {
-      final response =
-          await client
-              .from('users')
-              .select('id')
-              .eq('email', email)
               .maybeSingle();
       return response != null;
     } catch (e) {

@@ -2,39 +2,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/auth_state_model.dart';
 import '../models/user_model.dart';
 import '../data/repositories/auth_repository.dart';
-import '../data/repositories/auth_repository_mock.dart';
-// import '../data/repositories/auth_repository_impl.dart';
-// import '../data/services/supabase_service.dart';
-// import '../data/services/storage_service.dart';
-// import '../data/services/session_service.dart';
+import '../data/repositories/auth_repository_impl.dart';
+import '../data/repositories/auth_repository_simple.dart';
+import 'service_providers.dart';
 
-// ==================== MOCK MODE (Frontend Only) ====================
-// Uncomment ini untuk mode frontend-only tanpa backend
+// ==================== MODE SELECTION ====================
+// Set ke true untuk menggunakan mode sederhana (tanpa Supabase Auth)
+// Set ke false untuk menggunakan mode production (dengan Supabase Auth)
+const bool USE_SIMPLE_MODE = true;
+
+// ==================== AUTH REPOSITORY PROVIDER ====================
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return AuthRepositoryMock();
+  if (USE_SIMPLE_MODE) {
+    // Simple Mode: Login langsung dari tabel users tanpa Supabase Auth
+    return AuthRepositorySimple(
+      supabaseService: ref.watch(supabaseServiceProvider),
+      storageService: ref.watch(storageServiceProvider),
+      sessionService: ref.watch(sessionServiceProvider),
+    );
+  } else {
+    // Production Mode: Login dengan Supabase Auth
+    return AuthRepositoryImpl(
+      supabaseService: ref.watch(supabaseServiceProvider),
+      storageService: ref.watch(storageServiceProvider),
+      sessionService: ref.watch(sessionServiceProvider),
+    );
+  }
 });
-
-// ==================== PRODUCTION MODE (With Backend) ====================
-// Uncomment ini dan comment yang di atas untuk production dengan Supabase
-// final supabaseServiceProvider = Provider<SupabaseService>((ref) {
-//   return SupabaseService();
-// });
-
-// final storageServiceProvider = Provider<StorageService>((ref) {
-//   return StorageService();
-// });
-
-// final sessionServiceProvider = Provider<SessionService>((ref) {
-//   return SessionService(storageService: ref.watch(storageServiceProvider));
-// });
-
-// final authRepositoryProvider = Provider<AuthRepository>((ref) {
-//   return AuthRepositoryImpl(
-//     supabaseService: ref.watch(supabaseServiceProvider),
-//     storageService: ref.watch(storageServiceProvider),
-//     sessionService: ref.watch(sessionServiceProvider),
-//   );
-// });
 
 class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _authRepository;

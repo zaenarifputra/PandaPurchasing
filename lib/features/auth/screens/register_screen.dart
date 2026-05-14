@@ -30,8 +30,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   // Controllers
   final _namaLengkapController = TextEditingController();
   final _usernameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _noTeleponController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
@@ -39,8 +37,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   void dispose() {
     _namaLengkapController.dispose();
     _usernameController.dispose();
-    _emailController.dispose();
-    _noTeleponController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -54,14 +50,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             namaLengkap: _namaLengkapController.text.trim(),
             username: _usernameController.text.trim(),
             password: _passwordController.text,
-            email:
-                _emailController.text.trim().isEmpty
-                    ? null
-                    : _emailController.text.trim(),
-            noTelepon:
-                _noTeleponController.text.trim().isEmpty
-                    ? null
-                    : _noTeleponController.text.trim(),
           );
     }
   }
@@ -158,35 +146,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     placeholder: 'Masukkan username',
                     prefixIcon: Icons.account_circle,
                     validator: Validators.username,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Email (Optional)
-                  CustomTextField(
-                    controller: _emailController,
-                    label: 'Email (Opsional)',
-                    placeholder: 'Masukkan email',
-                    prefixIcon: Icons.email,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (value) {
-                      if (value != null && value.isNotEmpty) {
-                        return Validators.email(value);
-                      }
-                      return null;
-                    },
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // No. Telepon (Optional)
-                  CustomTextField(
-                    controller: _noTeleponController,
-                    label: 'No. Telepon (Opsional)',
-                    placeholder: 'Masukkan no. telepon',
-                    prefixIcon: Icons.phone,
-                    keyboardType: TextInputType.phone,
-                    validator: Validators.phoneNumber,
                   ),
 
                   const SizedBox(height: 16),
