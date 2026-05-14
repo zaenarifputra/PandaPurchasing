@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
 import 'core/constants/api_constants.dart';
@@ -14,6 +15,9 @@ void main() async {
 
   // Initialize date formatting for Indonesian locale
   await initializeDateFormatting('id_ID', null);
+
+  // Load environment variables
+  await dotenv.load(fileName: '.env');
 
   // ==================== PRODUCTION MODE (With Backend) ====================
   // Initialize Supabase

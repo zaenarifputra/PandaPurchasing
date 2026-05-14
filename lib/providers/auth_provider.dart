@@ -9,7 +9,7 @@ import 'service_providers.dart';
 // ==================== MODE SELECTION ====================
 // Set ke true untuk menggunakan mode sederhana (tanpa Supabase Auth)
 // Set ke false untuk menggunakan mode production (dengan Supabase Auth)
-const bool USE_SIMPLE_MODE = true;
+const bool USE_SIMPLE_MODE = false;
 
 // ==================== AUTH REPOSITORY PROVIDER ====================
 final authRepositoryProvider = Provider<AuthRepository>((ref) {

@@ -78,37 +78,44 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<Transaction> createTransaction(Transaction transaction) async {
     try {
-      // Calculate total
-      final totalHarga = transaction.items.fold(
-        0,
-        (sum, item) => sum + item.totalPrice,
-      );
-
-      // Map items to database format
-      final dbItems =
+      // Map items ke format yang dibutuhkan RPC buat_transaksi
+      final rpcItems =
           transaction.items.map((item) {
-            return {
+            final map = <String, dynamic>{
               'produk_id': int.parse(item.productId),
               'qty': item.quantity,
-              'harga_satuan': item.pricePerItem,
-              'subtotal': item.totalPrice,
-              'selected_bahan': item.selectedBahan,
             };
+            // Untuk mix products, tambahkan mix_items
+            if (item.selectedBahan.isNotEmpty) {
+              map['mix_items'] = item.selectedBahan;
+            }
+            return map;
           }).toList();
 
-      final response = await _transactionService.createTransaction(
+      // Tentukan metode pembayaran
+      final metodePembayaran = transaction.paymentMethod == PaymentMethod.qris
+          ? 'qris'
+          : 'tunai';
+
+      // Panggil RPC — atomic (stok + transaksi dalam 1 operasi)
+      final rpcResult = await _transactionService.createTransactionViaRpc(
         userId: transaction.cashierId,
-        totalHarga: totalHarga,
-        items: dbItems,
+        items: rpcItems,
+        metodePembayaran: metodePembayaran,
       );
 
-      // Get full transaction with details
+      // Get full transaction with details dari response RPC
+      final transaksiId = rpcResult['transaksi_id'];
       final fullTransaction = await getTransactionById(
-        response['id'].toString(),
+        transaksiId.toString(),
       );
       return fullTransaction;
     } catch (e) {
-      throw Exception('Gagal membuat transaksi: ${e.toString()}');
+      final msg = e.toString();
+      if (msg.contains('Stok') && msg.contains('tidak mencukupi')) {
+        rethrow; // Preserve stok error message
+      }
+      throw Exception('Gagal membuat transaksi: $msg');
     }
   }
 
@@ -173,7 +180,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       transactionDate: DateTime.parse(json['created_at'] as String),
       cashierId: json['user_id'] as String,
       cashierName: users['nama_lengkap'] as String,
-      paymentMethod: PaymentMethod.tunai, // Default, bisa disesuaikan
+      paymentMethod: _parsePaymentMethod(json['metode_pembayaran']),
       status:
           json['status'] == 'aktif'
               ? TransactionStatus.aktif
@@ -215,7 +222,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       transactionDate: DateTime.parse(json['created_at'] as String),
       cashierId: json['user_id'] as String,
       cashierName: users['nama_lengkap'] as String,
-      paymentMethod: PaymentMethod.tunai,
+      paymentMethod: _parsePaymentMethod(json['metode_pembayaran']),
       status:
           json['status'] == 'aktif'
               ? TransactionStatus.aktif
@@ -282,5 +289,13 @@ class TransactionRepositoryImpl implements TransactionRepository {
       default:
         return namaBahan;
     }
+  }
+
+  /// Parse metode pembayaran dari database
+  PaymentMethod _parsePaymentMethod(dynamic value) {
+    if (value == null) return PaymentMethod.tunai;
+    final str = value.toString().toLowerCase();
+    if (str == 'qris') return PaymentMethod.qris;
+    return PaymentMethod.tunai;
   }
 }
