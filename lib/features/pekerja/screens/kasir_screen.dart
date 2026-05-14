@@ -285,9 +285,12 @@ class KasirScreen extends ConsumerWidget {
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder:
           (_) => OrderReviewSheet(
-            cartItems: items,
-            totalPrice: total,
             onLanjut: () {
+              // Re-read current cart (may have changed in review sheet)
+              final currentItems = ref.read(cartProvider);
+              final currentTotal = ref.read(cartTotalPriceProvider);
+              if (currentItems.isEmpty) return;
+
               // Step 2: Bottom sheet pilih metode pembayaran
               showModalBottomSheet(
                 context: context,
@@ -296,10 +299,12 @@ class KasirScreen extends ConsumerWidget {
                 constraints: const BoxConstraints(maxWidth: double.infinity),
                 builder:
                     (_) => PaymentMethodSheet(
-                      totalPrice: total,
+                      totalPrice: currentTotal,
                       onConfirm: (method) {
                         // Step 3: Process transaction ke backend
-                        _processTransaction(context, ref, items, total, method);
+                        _processTransaction(
+                          context, ref, currentItems, currentTotal, method,
+                        );
                       },
                     ),
               );
