@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../providers/transaction_provider.dart' as global;
 import '../providers/transaction_provider.dart';
 import '../widgets/transaction_card.dart';
 import '../widgets/filter_chip_row.dart';
@@ -114,73 +115,103 @@ class RiwayatScreen extends ConsumerWidget {
 
             // Transaction list
             Expanded(
-              child: transactionsAsync.when(
-                data:
-                    (transactions) =>
-                        transactions.isEmpty
-                            ? Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
+              child: RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: () async {
+                  ref.invalidate(global.allTransactionsProvider);
+                  // Wait for data to reload
+                  await ref.read(global.allTransactionsProvider.future);
+                },
+                child: transactionsAsync.when(
+                  data:
+                      (transactions) =>
+                          transactions.isEmpty
+                              ? ListView(
                                 children: [
-                                  Icon(
-                                    Icons.receipt_long_outlined,
-                                    size: 48,
-                                    color: AppColors.textSecondary.withValues(
-                                      alpha: 0.3,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'Belum ada transaksi',
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      color: AppColors.textSecondary,
+                                  SizedBox(
+                                    height: MediaQuery.of(context).size.height * 0.4,
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.receipt_long_outlined,
+                                            size: 48,
+                                            color: AppColors.textSecondary.withValues(
+                                              alpha: 0.3,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            'Belum ada transaksi',
+                                            style: AppTextStyles.bodyMedium.copyWith(
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            'Tarik ke bawah untuk refresh',
+                                            style: AppTextStyles.bodyMedium.copyWith(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary.withValues(alpha: 0.5),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],
+                              )
+                              : ListView.builder(
+                                itemCount: transactions.length,
+                                itemBuilder: (context, index) {
+                                  return TransactionCard(
+                                    transaction: transactions[index],
+                                  );
+                                },
                               ),
-                            )
-                            : ListView.builder(
-                              itemCount: transactions.length,
-                              itemBuilder: (context, index) {
-                                return TransactionCard(
-                                  transaction: transactions[index],
-                                );
-                              },
-                            ),
-                loading:
-                    () => const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
+                  loading:
+                      () => const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ),
-                error:
-                    (error, stack) => Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                  error:
+                      (error, stack) => ListView(
                         children: [
-                          const Icon(
-                            Icons.error_outline,
-                            color: AppColors.error,
-                            size: 48,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Gagal memuat transaksi',
-                            style: AppTextStyles.heading2.copyWith(
-                              color: AppColors.textPrimary,
+                          SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.4,
+                            child: Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline,
+                                    color: AppColors.error,
+                                    size: 48,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'Gagal memuat transaksi',
+                                    style: AppTextStyles.heading2.copyWith(
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    error.toString(),
+                                    style: AppTextStyles.bodyRegular.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            error.toString(),
-                            style: AppTextStyles.bodyRegular.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                            textAlign: TextAlign.center,
                           ),
                         ],
                       ),
-                    ),
+                ),
               ),
             ),
           ],

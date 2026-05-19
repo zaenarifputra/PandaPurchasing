@@ -14,11 +14,63 @@ class TransactionService {
   }) : _supabaseService = supabaseService,
        _stockService = stockService;
 
-  /// Create new transaction
+  /// Create transaction via RPC (atomic — stok + transaksi dalam 1 operasi)
+  ///
+  /// Memanggil fungsi `buat_transaksi` di Supabase yang menangani:
+  /// - Validasi stok
+  /// - Pengurangan stok otomatis
+  /// - Insert transaksi + detail_transaksi + detail_mix
+  /// Semua dalam satu transaksi database (atomic).
+  Future<Map<String, dynamic>> createTransactionViaRpc({
+    required String userId,
+    required List<Map<String, dynamic>> items,
+    String metodePembayaran = 'tunai',
+  }) async {
+    try {
+      final response = await _supabaseService.client.rpc(
+        'buat_transaksi',
+        params: {
+          'p_user_id': userId,
+          'p_items': items,
+          'p_metode_pembayaran': metodePembayaran,
+        },
+      );
+
+      // RPC returns JSONB
+      if (response is Map<String, dynamic>) {
+        return response;
+      }
+      
+      // Jika response bukan Map, wrap dalam Map
+      return {'status': 'success', 'data': response};
+    } catch (e) {
+      // Parse error message dari PostgreSQL/RPC
+      final errorMessage = e.toString();
+      
+      if (errorMessage.contains('Stok') && errorMessage.contains('tidak mencukupi')) {
+        // Extract stock error detail
+        rethrow;
+      }
+      if (errorMessage.contains('Produk tidak ditemukan')) {
+        throw Exception('Produk tidak ditemukan di database');
+      }
+      if (errorMessage.contains('User tidak valid')) {
+        throw Exception('User tidak valid atau tidak aktif');
+      }
+      if (errorMessage.contains('Mix harus terdiri')) {
+        throw Exception('Mix harus terdiri dari tepat 4 bahan berbeda');
+      }
+      
+      rethrow;
+    }
+  }
+
+  /// Create new transaction (legacy manual insert — kept for fallback)
   Future<Map<String, dynamic>> createTransaction({
     required String userId,
     required int totalHarga,
     required List<Map<String, dynamic>> items,
+    String metodePembayaran = 'tunai',
   }) async {
     try {
       // 1. Create transaction
@@ -29,6 +81,7 @@ class TransactionService {
                 'user_id': userId,
                 'total_harga': totalHarga,
                 'status': 'aktif',
+                'metode_pembayaran': metodePembayaran,
               })
               .select()
               .single();
@@ -85,7 +138,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
@@ -135,7 +188,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .eq('user_id', userId)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -151,7 +204,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .eq('status', status)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -168,7 +221,7 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
           .gte('created_at', startDate.toIso8601String())
           .lte('created_at', endDate.toIso8601String())
           .order('created_at', ascending: false);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'transaction_repository.dart';
 import '../../models/transaction_model.dart';
 import '../services/transaction_service.dart';
@@ -78,37 +79,67 @@ class TransactionRepositoryImpl implements TransactionRepository {
   @override
   Future<Transaction> createTransaction(Transaction transaction) async {
     try {
-      // Calculate total
-      final totalHarga = transaction.items.fold(
-        0,
-        (sum, item) => sum + item.totalPrice,
-      );
-
-      // Map items to database format
-      final dbItems =
+      // Map items ke format yang dibutuhkan RPC buat_transaksi
+      final rpcItems =
           transaction.items.map((item) {
-            return {
+            final map = <String, dynamic>{
               'produk_id': int.parse(item.productId),
               'qty': item.quantity,
-              'harga_satuan': item.pricePerItem,
-              'subtotal': item.totalPrice,
-              'selected_bahan': item.selectedBahan,
             };
+            // Untuk mix products, tambahkan mix_items
+            if (item.selectedBahan.isNotEmpty) {
+              map['mix_items'] = item.selectedBahan;
+            }
+            return map;
           }).toList();
 
-      final response = await _transactionService.createTransaction(
+      // Tentukan metode pembayaran
+      final metodePembayaran = transaction.paymentMethod == PaymentMethod.qris
+          ? 'qris'
+          : 'tunai';
+
+      debugPrint('[TRX] Calling RPC buat_transaksi with ${rpcItems.length} items...');
+
+      // Panggil RPC — atomic (stok + transaksi dalam 1 operasi)
+      final rpcResult = await _transactionService.createTransactionViaRpc(
         userId: transaction.cashierId,
-        totalHarga: totalHarga,
-        items: dbItems,
+        items: rpcItems,
+        metodePembayaran: metodePembayaran,
       );
 
-      // Get full transaction with details
-      final fullTransaction = await getTransactionById(
-        response['id'].toString(),
+      debugPrint('[TRX] RPC success: $rpcResult');
+
+      // Construct transaction from RPC result + original data
+      // (skip secondary getTransactionById call to avoid potential failures)
+      final transaksiId = rpcResult['transaksi_id'];
+      final totalHarga = rpcResult['total_harga'] as int? ?? 0;
+
+      return Transaction(
+        id: transaksiId.toString(),
+        transactionNumber: 'TRX-$transaksiId',
+        transactionDate: DateTime.now(),
+        cashierId: transaction.cashierId,
+        cashierName: transaction.cashierName,
+        paymentMethod: transaction.paymentMethod,
+        status: TransactionStatus.aktif,
+        items: transaction.items.isEmpty
+            ? [
+                TransactionItem(
+                  productId: '0',
+                  productName: 'Pesanan',
+                  quantity: 1,
+                  pricePerItem: totalHarga,
+                ),
+              ]
+            : transaction.items,
       );
-      return fullTransaction;
     } catch (e) {
-      throw Exception('Gagal membuat transaksi: ${e.toString()}');
+      debugPrint('[TRX] Error: $e');
+      final msg = e.toString();
+      if (msg.contains('Stok') && msg.contains('tidak mencukupi')) {
+        rethrow; // Preserve stok error message
+      }
+      throw Exception('Gagal membuat transaksi: $msg');
     }
   }
 
@@ -166,6 +197,37 @@ class TransactionRepositoryImpl implements TransactionRepository {
   // Helper methods
   Transaction _mapToTransaction(Map<String, dynamic> json) {
     final users = json['users'] as Map<String, dynamic>;
+    final totalHarga = json['total_harga'] as int? ?? 0;
+
+    // Parse detail_transaksi if available (joined query)
+    List<TransactionItem> items = [];
+    if (json['detail_transaksi'] != null) {
+      final details = json['detail_transaksi'] as List<dynamic>;
+      items = details.map((detail) {
+        final produk = detail['produk'] as Map<String, dynamic>?;
+        final tipe = produk?['tipe'] as String? ?? '';
+        final varian = produk?['varian'] as String? ?? '';
+        return TransactionItem(
+          productId: detail['produk_id'].toString(),
+          productName: _formatProductName(tipe, varian),
+          quantity: detail['qty'] as int? ?? 1,
+          pricePerItem: detail['harga_satuan'] as int? ?? 0,
+        );
+      }).toList();
+    }
+
+    // If no details joined but we have total_harga, create a placeholder item
+    // so totalAmount calculation works
+    if (items.isEmpty && totalHarga > 0) {
+      items = [
+        TransactionItem(
+          productId: '0',
+          productName: 'Pesanan',
+          quantity: 1,
+          pricePerItem: totalHarga,
+        ),
+      ];
+    }
 
     return Transaction(
       id: json['id'].toString(),
@@ -173,12 +235,12 @@ class TransactionRepositoryImpl implements TransactionRepository {
       transactionDate: DateTime.parse(json['created_at'] as String),
       cashierId: json['user_id'] as String,
       cashierName: users['nama_lengkap'] as String,
-      paymentMethod: PaymentMethod.tunai, // Default, bisa disesuaikan
+      paymentMethod: _parsePaymentMethod(json['metode_pembayaran']),
       status:
           json['status'] == 'aktif'
               ? TransactionStatus.aktif
               : TransactionStatus.dibatalkan,
-      items: [], // Will be filled in getTransactionById
+      items: items,
       notes: null,
     );
   }
@@ -215,7 +277,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       transactionDate: DateTime.parse(json['created_at'] as String),
       cashierId: json['user_id'] as String,
       cashierName: users['nama_lengkap'] as String,
-      paymentMethod: PaymentMethod.tunai,
+      paymentMethod: _parsePaymentMethod(json['metode_pembayaran']),
       status:
           json['status'] == 'aktif'
               ? TransactionStatus.aktif
@@ -282,5 +344,13 @@ class TransactionRepositoryImpl implements TransactionRepository {
       default:
         return namaBahan;
     }
+  }
+
+  /// Parse metode pembayaran dari database
+  PaymentMethod _parsePaymentMethod(dynamic value) {
+    if (value == null) return PaymentMethod.tunai;
+    final str = value.toString().toLowerCase();
+    if (str == 'qris') return PaymentMethod.qris;
+    return PaymentMethod.tunai;
   }
 }

@@ -4,6 +4,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../models/product_model.dart';
 import '../../../models/cart_model.dart';
+import '../../../models/transaction_model.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/transaction_provider.dart';
+import '../../../providers/repository_providers.dart';
 import '../providers/product_provider.dart';
 import '../providers/cart_provider.dart';
 import '../widgets/product_list_item.dart';
@@ -142,7 +146,7 @@ class KasirScreen extends ConsumerWidget {
     WidgetRef ref,
     Map<String, List<Product>> productsByCategory,
     int cartTotal,
-    List<CartItem> cartItems, // Changed from List<dynamic>
+    List<CartItem> cartItems,
   ) {
     return Stack(
       children: [
@@ -271,7 +275,7 @@ class KasirScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     int total,
-    List<CartItem> items, // Changed from List<dynamic>
+    List<CartItem> items,
   ) {
     // Step 1: Bottom sheet review pesanan
     showModalBottomSheet(
@@ -281,9 +285,12 @@ class KasirScreen extends ConsumerWidget {
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder:
           (_) => OrderReviewSheet(
-            cartItems: items,
-            totalPrice: total,
             onLanjut: () {
+              // Re-read current cart (may have changed in review sheet)
+              final currentItems = ref.read(cartProvider);
+              final currentTotal = ref.read(cartTotalPriceProvider);
+              if (currentItems.isEmpty) return;
+
               // Step 2: Bottom sheet pilih metode pembayaran
               showModalBottomSheet(
                 context: context,
@@ -292,16 +299,11 @@ class KasirScreen extends ConsumerWidget {
                 constraints: const BoxConstraints(maxWidth: double.infinity),
                 builder:
                     (_) => PaymentMethodSheet(
-                      totalPrice: total,
+                      totalPrice: currentTotal,
                       onConfirm: (method) {
-                        // Step 3: Clear cart
-                        ref.read(cartProvider.notifier).clearCart();
-
-                        // Step 4: Popup transaksi berhasil
-                        TransactionSuccessDialog.show(
-                          context,
-                          totalAmount: total,
-                          paymentMethod: method,
+                        // Step 3: Process transaction ke backend
+                        _processTransaction(
+                          context, ref, currentItems, currentTotal, method,
                         );
                       },
                     ),
@@ -309,5 +311,196 @@ class KasirScreen extends ConsumerWidget {
             },
           ),
     );
+  }
+
+  /// Process transaction ke Supabase via RPC
+  Future<void> _processTransaction(
+    BuildContext context,
+    WidgetRef ref,
+    List<CartItem> items,
+    int total,
+    String paymentMethod,
+  ) async {
+    // Show loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: Card(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: AppColors.primary),
+                SizedBox(height: 16),
+                Text('Memproses transaksi...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      // Get current user ID
+      final currentUser = ref.read(currentUserProvider);
+      if (currentUser == null) {
+        throw Exception('User tidak terautentikasi. Silakan login ulang.');
+      }
+
+      // Convert CartItems ke TransactionItems
+      final transactionItems = items.map((cartItem) {
+        return TransactionItem(
+          productId: cartItem.product.id,
+          productName: cartItem.product.name,
+          quantity: cartItem.quantity,
+          pricePerItem: cartItem.product.price,
+          selectedBahan: cartItem.selectedBahan,
+        );
+      }).toList();
+
+      // Determine payment method enum
+      final paymentMethodEnum = paymentMethod.toLowerCase() == 'qris'
+          ? PaymentMethod.qris
+          : PaymentMethod.tunai;
+
+      // Create transaction object
+      final transaction = Transaction(
+        id: '', // Will be assigned by server
+        transactionNumber: '',
+        transactionDate: DateTime.now(),
+        cashierId: currentUser.id,
+        cashierName: currentUser.namaLengkap,
+        paymentMethod: paymentMethodEnum,
+        status: TransactionStatus.aktif,
+        items: transactionItems,
+      );
+
+      // Call backend via repository (uses RPC)
+      final transactionRepo = ref.read(transactionRepositoryProvider);
+      await transactionRepo.createTransaction(transaction);
+
+      // Dismiss loading dialog
+      if (context.mounted) Navigator.of(context).pop();
+
+      // Clear cart
+      ref.read(cartProvider.notifier).clearCart();
+
+      // Invalidate providers to refresh data
+      ref.invalidate(allTransactionsProvider);
+      ref.invalidate(filteredTransactionsProvider);
+      ref.invalidate(todayRevenueProvider);
+      ref.invalidate(todayTransactionCountProvider);
+      ref.invalidate(filteredProductsByCategoryProvider);
+
+      // Show success dialog
+      if (context.mounted) {
+        TransactionSuccessDialog.show(
+          context,
+          totalAmount: total,
+          paymentMethod: paymentMethod,
+        );
+      }
+    } catch (e) {
+      // Dismiss loading dialog
+      if (context.mounted) Navigator.of(context).pop();
+
+      // Show error dialog (matching login error dialog style)
+      if (context.mounted) {
+        String errorMsg = e.toString().replaceAll('Exception: ', '');
+        debugPrint('[KASIR] Error transaksi: $errorMsg');
+        
+        // Clean up error messages
+        if (errorMsg.contains('Gagal membuat transaksi:')) {
+          errorMsg = errorMsg.split('Gagal membuat transaksi:').last.trim();
+        }
+        if (errorMsg.contains('Stok') && errorMsg.contains('tidak mencukupi')) {
+          // Keep stock error as-is (already user-friendly)
+        } else if (errorMsg.contains('Mix harus terdiri')) {
+          errorMsg = 'Mix harus terdiri dari tepat 4 bahan berbeda';
+        } else if (errorMsg.contains('tidak terautentikasi')) {
+          errorMsg = 'Sesi login telah berakhir. Silakan login ulang.';
+        } else if (errorMsg.contains('PostgrestException')) {
+          errorMsg = 'Terjadi kesalahan server. Silakan coba lagi.';
+        }
+
+        showDialog(
+          context: context,
+          barrierDismissible: true,
+          builder: (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Icon
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red[50],
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.error_outline,
+                      color: Colors.red[700],
+                      size: 40,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Title
+                  Text(
+                    'Transaksi Gagal',
+                    style: AppTextStyles.heading2.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  // Content
+                  Text(
+                    errorMsg,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  // Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red[600],
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        'OK',
+                        style: AppTextStyles.labelSemiBold.copyWith(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    }
   }
 }

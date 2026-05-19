@@ -1,10 +1,11 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 class ApiConstants {
   ApiConstants._();
 
-  // Supabase Configuration
-  static const String supabaseUrl = 'https://cpprmuwjplayrqezwzlo.supabase.co';
-  static const String supabaseAnonKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNwcHJtdXdqcGxheXJxZXp3emxvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NDUwMDEsImV4cCI6MjA5MzIyMTAwMX0.Ww0cS8NqCVQ-5r0duCT2oPzC5PxyrO2hJL9L9JSH-SM';
+  // Supabase Configuration — dimuat dari .env
+  static String get supabaseUrl => dotenv.env['SUPABASE_URL'] ?? '';
+  static String get supabaseAnonKey => dotenv.env['SUPABASE_ANON_KEY'] ?? '';
 
   // API Endpoints
   static const String authEndpoint = '/auth/v1';
