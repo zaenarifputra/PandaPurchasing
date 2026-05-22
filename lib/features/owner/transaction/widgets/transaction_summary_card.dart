@@ -23,7 +23,7 @@ class TransactionSummaryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12.r),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -37,12 +37,17 @@ class TransactionSummaryCard extends StatelessWidget {
             style: GoogleFonts.lexend(fontSize: 12.sp, color: Colors.grey[600]),
           ),
           SizedBox(height: 8.h),
-          Text(
-            value,
-            style: GoogleFonts.lexend(
-              fontSize: 18.sp,
-              fontWeight: FontWeight.w700,
-              color: valueColor,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: GoogleFonts.lexend(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.w700,
+                color: valueColor,
+              ),
             ),
           ),
         ],

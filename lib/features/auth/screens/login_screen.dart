@@ -27,12 +27,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _rememberMe = false;
+  bool _isLoginInProgress = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _redirectIfAlreadyLoggedIn();
+    });
+  }
 
   @override
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _redirectIfAlreadyLoggedIn() async {
+    var user = ref.read(currentUserProvider);
+    if (user == null) {
+      await ref.read(authProvider.notifier).checkAuthStatus();
+      user = ref.read(currentUserProvider);
+    }
+
+    if (user == null || !mounted) return;
+
+    context.go(
+      user.isOwner
+          ? RouteConstants.dashboardOwner
+          : RouteConstants.dashboardPekerja,
+    );
   }
 
   void _handleLogin() {
@@ -42,12 +67,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     // Check if fields are empty
     if (username.isEmpty && password.isEmpty) {
-      _showValidationDialog('Username dan Password tidak boleh kosong');
+      _showValidationDialog(
+        'Nomor HP/Username dan Password tidak boleh kosong',
+      );
       return;
     }
 
     if (username.isEmpty) {
-      _showValidationDialog('Username tidak boleh kosong');
+      _showValidationDialog('Nomor HP atau username tidak boleh kosong');
       return;
     }
 
@@ -57,6 +84,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
 
     // If validation passes, proceed with login
+    setState(() => _isLoginInProgress = true);
     ref.read(authProvider.notifier).login(username, password);
   }
 
@@ -153,16 +181,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     // Simplify common error messages
     if (cleanMessage.contains('Invalid login credentials') ||
-        cleanMessage.contains('Username atau password salah')) {
-      cleanMessage = 'Username atau password salah';
+        cleanMessage.contains('Username atau password salah') ||
+        cleanMessage.contains('Nomor HP/username atau password salah')) {
+      cleanMessage = 'Nomor HP/username atau password salah';
     } else if (cleanMessage.contains('Username tidak ditemukan')) {
       cleanMessage = 'Username tidak ditemukan';
+    } else if (cleanMessage.contains('Nomor HP tidak ditemukan')) {
+      cleanMessage = 'Nomor HP tidak ditemukan';
     } else if (cleanMessage.contains('tidak aktif')) {
       cleanMessage = 'Akun Anda tidak aktif. Hubungi admin.';
-    } else if (cleanMessage.contains('PostgrestException') ||
-        cleanMessage.contains('code') ||
-        cleanMessage.contains('hint')) {
-      cleanMessage = 'Terjadi kesalahan. Silakan coba lagi.';
+    } else if (cleanMessage.contains('PostgrestException')) {
+      if (cleanMessage.contains('Username tidak ditemukan')) {
+        cleanMessage = 'Username tidak ditemukan';
+      } else if (cleanMessage.contains('Nomor HP tidak ditemukan')) {
+        cleanMessage = 'Nomor HP tidak ditemukan';
+      } else {
+        cleanMessage =
+            'Data login belum sinkron. Jalankan SQL fix terbaru lalu coba login lagi.';
+      }
     }
 
     showDialog(
@@ -249,12 +285,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authProvider);
-
     // Listen to auth state changes
     ref.listen<AuthState>(authProvider, (previous, next) {
       next.maybeWhen(
         authenticated: (user) {
+          setState(() => _isLoginInProgress = false);
           // Navigate to dashboard based on role
           if (user.isOwner) {
             context.go(RouteConstants.dashboardOwner);
@@ -263,19 +298,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           }
         },
         error: (message) {
+          setState(() => _isLoginInProgress = false);
           // Show error dialog instead of banner
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _showErrorDialog(message);
           });
         },
+        unauthenticated: () {
+          setState(() => _isLoginInProgress = false);
+        },
         orElse: () {},
       );
     });
 
-    final isLoading = authState is AuthStateLoading;
-
     return LoadingOverlay(
-      isLoading: isLoading,
+      isLoading: _isLoginInProgress,
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: SafeArea(
@@ -320,9 +357,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         // Username Field
                         CustomTextField(
                           controller: _usernameController,
-                          label: 'Username',
-                          placeholder: 'Masukkan username',
-                          prefixIcon: Icons.person,
+                          label: 'Nomor HP / Username',
+                          placeholder: 'Masukkan nomor HP atau username',
+                          prefixIcon: Icons.phone_android,
                         ),
 
                         const SizedBox(height: 20),
@@ -405,7 +442,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         // Login Button
                         PrimaryButton(
                           text: 'Masuk',
-                          onPressed: isLoading ? null : _handleLogin,
+                          onPressed: _isLoginInProgress ? null : _handleLogin,
                         ),
 
                         const SizedBox(height: 24),

@@ -135,7 +135,7 @@ class StockRepositoryImpl implements StockRepository {
         userId: damagedStock.reportedBy,
         namaBahan: namaBahan,
         jumlahRusak: damagedStock.quantity,
-        keterangan: damagedStock.notes,
+        keterangan: _formatDamageNotes(damagedStock),
       );
 
       return DamagedStock(
@@ -162,17 +162,24 @@ class StockRepositoryImpl implements StockRepository {
     String? stockItemId,
   }) async {
     try {
+      List<Map<String, dynamic>> response;
+
       if (stockItemId != null) {
         final stock = await getStockItemById(stockItemId);
         final namaBahan = _mapNameToBahan(stock.name);
-        final response = await _restockService.getRestockLogsByBahan(namaBahan);
-        return response
-            .map((json) => _mapToRestockHistory(json, stockItemId))
-            .toList();
+        response = await _restockService.getRestockLogsByBahan(namaBahan);
+      } else if (startDate != null && endDate != null) {
+        response = await _restockService.getRestockLogsByDateRange(
+          startDate: startDate,
+          endDate: endDate,
+        );
+      } else {
+        response = await _restockService.getAllRestockLogs();
       }
 
-      // If no stockItemId, return empty list or implement full history
-      return [];
+      return response
+          .map((json) => _mapToRestockHistory(json, stockItemId))
+          .toList();
     } catch (e) {
       throw Exception('Gagal mengambil riwayat restock: ${e.toString()}');
     }
@@ -185,8 +192,18 @@ class StockRepositoryImpl implements StockRepository {
     DamageCategory? category,
   }) async {
     try {
-      // Implementation for getting damaged stock reports
-      return [];
+      final response =
+          startDate != null && endDate != null
+              ? await _damagedStockService.getDamagedStockLogsByDateRange(
+                startDate: startDate,
+                endDate: endDate,
+              )
+              : await _damagedStockService.getAllDamagedStockLogs();
+
+      final reports = response.map(_mapToDamagedStock).toList();
+      if (category == null) return reports;
+
+      return reports.where((report) => report.category == category).toList();
     } catch (e) {
       throw Exception('Gagal mengambil laporan stok rusak: ${e.toString()}');
     }
@@ -232,19 +249,69 @@ class StockRepositoryImpl implements StockRepository {
 
   RestockHistory _mapToRestockHistory(
     Map<String, dynamic> json,
-    String stockId,
+    String? stockId,
   ) {
+    final users = json['users'] as Map<String, dynamic>?;
+
     return RestockHistory(
       id: json['id'].toString(),
-      stockItemId: stockId,
+      stockItemId: stockId ?? json['nama_bahan'].toString(),
       stockItemName: _formatBahanName(json['nama_bahan'] as String),
       quantity: json['jumlah_tambah'] as int,
       unit: StockUnit.pack,
       restockDate: DateTime.parse(json['created_at'] as String),
       recordedBy: json['user_id'].toString(),
-      recordedByName: json['users']['nama_lengkap'] as String,
+      recordedByName:
+          users?['nama_lengkap']?.toString() ??
+          users?['username']?.toString() ??
+          'Unknown',
       notes: null,
     );
+  }
+
+  DamagedStock _mapToDamagedStock(Map<String, dynamic> json) {
+    final users = json['users'] as Map<String, dynamic>?;
+    final notes = json['keterangan']?.toString();
+    final namaBahan = json['nama_bahan'] as String;
+
+    return DamagedStock(
+      id: json['id'].toString(),
+      stockItemId: namaBahan,
+      stockItemName: _formatBahanName(namaBahan),
+      quantity: json['jumlah_rusak'] as int,
+      unit: StockUnit.pack,
+      category: _mapDamageCategory(notes),
+      reportDate: DateTime.parse(json['created_at'] as String),
+      reportedBy: json['user_id'].toString(),
+      reportedByName:
+          users?['nama_lengkap']?.toString() ??
+          users?['username']?.toString() ??
+          'Unknown',
+      notes: notes,
+    );
+  }
+
+  DamageCategory _mapDamageCategory(String? notes) {
+    final value = notes?.toLowerCase() ?? '';
+
+    if (value.contains('kadaluarsa') || value.contains('expired')) {
+      return DamageCategory.kadaluarsa;
+    }
+    if (value.contains('pecah')) return DamageCategory.pecah;
+    if (value.contains('tumpah')) return DamageCategory.tumpah;
+    if (value.contains('rusak')) return DamageCategory.rusak;
+
+    return DamageCategory.lainnya;
+  }
+
+  String? _formatDamageNotes(DamagedStock damagedStock) {
+    final notes = damagedStock.notes?.trim();
+    final category = damagedStock.category.displayName;
+
+    if (notes == null || notes.isEmpty) return category;
+    if (notes.toLowerCase().contains(category.toLowerCase())) return notes;
+
+    return '$category: $notes';
   }
 
   String _formatBahanName(String namaBahan) {

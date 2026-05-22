@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/route_constants.dart';
 import '../../../models/user_model.dart';
 import '../../../providers/auth_provider.dart';
-import '../../../models/auth_state_model.dart';
 
 /// Bottom sheet Profile
 /// Muncul ketika user mengklik logo Panda di AppBar
@@ -18,9 +17,7 @@ class ProfileBottomSheet extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const ProviderScope(
-        child: ProfileBottomSheet(),
-      ),
+      builder: (_) => const ProfileBottomSheet(),
     );
   }
 
@@ -33,16 +30,7 @@ class ProfileBottomSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.watch(currentUserProvider);
 
-    // Listen to logout
-    ref.listen<AuthState>(authProvider, (previous, next) {
-      next.maybeWhen(
-        unauthenticated: () {
-          Navigator.of(context).pop(); // tutup sheet
-          context.go(RouteConstants.login);
-        },
-        orElse: () {},
-      );
-    });
+
 
     return Container(
       decoration: BoxDecoration(
@@ -80,39 +68,13 @@ class ProfileBottomSheet extends ConsumerWidget {
               context.push(RouteConstants.pengaturan); // Navigasi ke pengaturan
             },
           ),
-          SizedBox(height: 12.h),
-          _buildMenuCard(
-            context: context,
-            icon: Icons.history_rounded,
-            iconColor: _primaryRed,
-            iconBg: const Color(0xFFFFF0F1),
-            label: 'Riwayat Aktivitas',
-            onTap: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Riwayat Aktivitas – Coming Soon'),
-                ),
-              );
-            },
-          ),
 
           SizedBox(height: 32.h),
 
-          // Logout Button
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
+            child: ElevatedButton(
               onPressed: () => _showLogoutConfirm(context, ref),
-              icon: Icon(Icons.logout_rounded, size: 20.sp),
-              label: Text(
-                'Keluar Sesi',
-                style: GoogleFonts.lexend(
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primaryRed,
                 foregroundColor: Colors.white,
@@ -120,6 +82,14 @@ class ProfileBottomSheet extends ConsumerWidget {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16.r),
+                ),
+              ),
+              child: Text(
+                'Keluar Sesi',
+                style: GoogleFonts.lexend(
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -133,7 +103,7 @@ class ProfileBottomSheet extends ConsumerWidget {
   Widget _buildUserInfo(UserModel? user) {
     final nama = user?.namaLengkap ?? 'Ahmad Cashier';
     final role = user?.isOwner == true ? 'OWNER' : 'PEKERJA';
-    final branch = 'Restoran Lezat Center'; // Hardcode sesuai desain dulu
+    final branch = 'Dimsum Bakaran'; // Hardcode sesuai desain dulu
 
     return Row(
       children: [
@@ -152,11 +122,7 @@ class ProfileBottomSheet extends ConsumerWidget {
               ),
             ],
           ),
-          child: Icon(
-            Icons.person,
-            color: Colors.white,
-            size: 36.sp,
-          ),
+          child: Icon(Icons.person, color: Colors.white, size: 36.sp),
         ),
         SizedBox(width: 16.w),
         // Info
@@ -176,7 +142,10 @@ class ProfileBottomSheet extends ConsumerWidget {
               Row(
                 children: [
                   Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 10.w,
+                      vertical: 4.h,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF0F1),
                       borderRadius: BorderRadius.circular(12.r),
@@ -273,101 +242,106 @@ class ProfileBottomSheet extends ConsumerWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.r),
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(24.w),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: EdgeInsets.all(14.w),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFFEBEE),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.logout_rounded,
-                  color: const Color(0xFFB71C1C),
-                  size: 32.sp,
-                ),
-              ),
-              SizedBox(height: 16.h),
-              Text(
-                'Keluar Sesi',
-                style: GoogleFonts.lexend(
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary,
-                ),
-              ),
-              SizedBox(height: 8.h),
-              Text(
-                'Apakah Anda yakin ingin keluar dari akun ini?',
-                style: GoogleFonts.lexend(
-                  fontSize: 13.sp,
-                  color: _textSecondary,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: 22.h),
-              Row(
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.r),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(24.w),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 12.h),
-                        side: BorderSide(color: Colors.grey[300]!),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.r),
-                        ),
-                      ),
-                      child: Text(
-                        'Batal',
-                        style: GoogleFonts.lexend(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
-                          color: _textSecondary,
-                        ),
-                      ),
+                  Container(
+                    padding: EdgeInsets.all(14.w),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFEBEE),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.logout_rounded,
+                      color: const Color(0xFFB71C1C),
+                      size: 32.sp,
                     ),
                   ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(dialogContext);
-                        ref.read(authProvider.notifier).logout();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB71C1C),
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(vertical: 12.h),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.r),
-                        ),
-                      ),
-                      child: Text(
-                        'Ya, Keluar',
-                        style: GoogleFonts.lexend(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
+                  SizedBox(height: 16.h),
+                  Text(
+                    'Keluar Sesi',
+                    style: GoogleFonts.lexend(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
                     ),
+                  ),
+                  SizedBox(height: 8.h),
+                  Text(
+                    'Apakah Anda yakin ingin keluar dari akun ini?',
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      color: _textSecondary,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 22.h),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.symmetric(vertical: 12.h),
+                            side: BorderSide(color: Colors.grey[300]!),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Batal',
+                            style: GoogleFonts.lexend(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: _textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 12.w),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            // Capture router before closing anything
+                            final router = GoRouter.of(context);
+                            Navigator.pop(dialogContext); // close dialog
+                            Navigator.pop(context); // close bottom sheet
+                            await ref.read(authProvider.notifier).logout();
+                            router.go(RouteConstants.login);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFB71C1C),
+                            foregroundColor: Colors.white,
+                            padding: EdgeInsets.symmetric(vertical: 12.h),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Ya, Keluar',
+                            style: GoogleFonts.lexend(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
   }
 }

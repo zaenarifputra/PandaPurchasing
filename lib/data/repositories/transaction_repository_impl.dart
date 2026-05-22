@@ -25,10 +25,22 @@ class TransactionRepositoryImpl implements TransactionRepository {
           startDate: startDate,
           endDate: endDate,
         );
-        return response.map((json) => _mapToTransaction(json)).toList();
+        final transactions =
+            response.map((json) => _mapToTransaction(json)).toList();
+        return _applyTransactionFilters(
+          transactions,
+          paymentMethod: paymentMethod,
+          status: status,
+        );
       }
       final response = await _transactionService.getAllTransactions();
-      return response.map((json) => _mapToTransaction(json)).toList();
+      final transactions =
+          response.map((json) => _mapToTransaction(json)).toList();
+      return _applyTransactionFilters(
+        transactions,
+        paymentMethod: paymentMethod,
+        status: status,
+      );
     } catch (e) {
       throw Exception('Gagal mengambil transaksi: ${e.toString()}');
     }
@@ -94,11 +106,12 @@ class TransactionRepositoryImpl implements TransactionRepository {
           }).toList();
 
       // Tentukan metode pembayaran
-      final metodePembayaran = transaction.paymentMethod == PaymentMethod.qris
-          ? 'qris'
-          : 'tunai';
+      final metodePembayaran =
+          transaction.paymentMethod == PaymentMethod.qris ? 'qris' : 'tunai';
 
-      debugPrint('[TRX] Calling RPC buat_transaksi with ${rpcItems.length} items...');
+      debugPrint(
+        '[TRX] Calling RPC buat_transaksi with ${rpcItems.length} items...',
+      );
 
       // Panggil RPC — atomic (stok + transaksi dalam 1 operasi)
       final rpcResult = await _transactionService.createTransactionViaRpc(
@@ -122,16 +135,17 @@ class TransactionRepositoryImpl implements TransactionRepository {
         cashierName: transaction.cashierName,
         paymentMethod: transaction.paymentMethod,
         status: TransactionStatus.aktif,
-        items: transaction.items.isEmpty
-            ? [
-                TransactionItem(
-                  productId: '0',
-                  productName: 'Pesanan',
-                  quantity: 1,
-                  pricePerItem: totalHarga,
-                ),
-              ]
-            : transaction.items,
+        items:
+            transaction.items.isEmpty
+                ? [
+                  TransactionItem(
+                    productId: '0',
+                    productName: 'Pesanan',
+                    quantity: 1,
+                    pricePerItem: totalHarga,
+                  ),
+                ]
+                : transaction.items,
       );
     } catch (e) {
       debugPrint('[TRX] Error: $e');
@@ -195,6 +209,19 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }
 
   // Helper methods
+  List<Transaction> _applyTransactionFilters(
+    List<Transaction> transactions, {
+    PaymentMethod? paymentMethod,
+    TransactionStatus? status,
+  }) {
+    return transactions.where((transaction) {
+      final matchesPayment =
+          paymentMethod == null || transaction.paymentMethod == paymentMethod;
+      final matchesStatus = status == null || transaction.status == status;
+      return matchesPayment && matchesStatus;
+    }).toList();
+  }
+
   Transaction _mapToTransaction(Map<String, dynamic> json) {
     final users = json['users'] as Map<String, dynamic>;
     final totalHarga = json['total_harga'] as int? ?? 0;
@@ -203,17 +230,18 @@ class TransactionRepositoryImpl implements TransactionRepository {
     List<TransactionItem> items = [];
     if (json['detail_transaksi'] != null) {
       final details = json['detail_transaksi'] as List<dynamic>;
-      items = details.map((detail) {
-        final produk = detail['produk'] as Map<String, dynamic>?;
-        final tipe = produk?['tipe'] as String? ?? '';
-        final varian = produk?['varian'] as String? ?? '';
-        return TransactionItem(
-          productId: detail['produk_id'].toString(),
-          productName: _formatProductName(tipe, varian),
-          quantity: detail['qty'] as int? ?? 1,
-          pricePerItem: detail['harga_satuan'] as int? ?? 0,
-        );
-      }).toList();
+      items =
+          details.map((detail) {
+            final produk = detail['produk'] as Map<String, dynamic>?;
+            final tipe = produk?['tipe'] as String? ?? '';
+            final varian = produk?['varian'] as String? ?? '';
+            return TransactionItem(
+              productId: detail['produk_id'].toString(),
+              productName: _formatProductName(tipe, varian),
+              quantity: detail['qty'] as int? ?? 1,
+              pricePerItem: detail['harga_satuan'] as int? ?? 0,
+            );
+          }).toList();
     }
 
     // If no details joined but we have total_harga, create a placeholder item

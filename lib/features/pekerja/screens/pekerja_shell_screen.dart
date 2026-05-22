@@ -8,8 +8,11 @@ import 'kasir_screen.dart';
 import 'riwayat_screen.dart';
 import 'produk_screen.dart';
 import 'notifikasi_screen.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../providers/stock_provider.dart';
+import '../../../providers/product_provider.dart';
+import '../../../providers/transaction_provider.dart';
 import '../../settings/screens/settings_screen.dart';
-
 /// Shell screen yang membungkus semua tab Pekerja.
 /// Mengelola bottom navigation bar dan IndexedStack untuk
 /// 4 tab: Dashboard, Transaksi (Kasir), Riwayat, Produk.
@@ -24,6 +27,7 @@ class PekerjaShellScreen extends ConsumerStatefulWidget {
 
 class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
   int _selectedIndex = 0;
+  RealtimeChannel? _workerChannel;
 
   final List<Widget> _screens = const [
     PekerjaDashboardScreen(),
@@ -31,6 +35,87 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
     RiwayatScreen(),
     ProdukScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _setupRealtimeListeners();
+  }
+
+  void _setupRealtimeListeners() {
+    _workerChannel = Supabase.instance.client
+        .channel('public:worker_screens')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'transaksi',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allTransactionsProvider);
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'stok_bahan',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allStockItemsProvider);
+              ref.invalidate(criticalStockItemsProvider);
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'restock_log',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allStockItemsProvider);
+              ref.invalidate(criticalStockItemsProvider);
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'stok_rusak',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allStockItemsProvider);
+              ref.invalidate(criticalStockItemsProvider);
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'produk',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(productsProvider);
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'kategori_produk',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(categoriesProvider);
+            }
+          },
+        );
+    _workerChannel?.subscribe();
+  }
+
+  @override
+  void dispose() {
+    _workerChannel?.unsubscribe();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

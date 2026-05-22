@@ -16,12 +16,8 @@ class AllStockScreen extends ConsumerWidget {
     final stockItemsAsync = ref.watch(allStockItemsProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFEF5F5),
-      appBar: OwnerAppBar(
-        title: 'Kondisi Stok',
-        unreadCount: 1,
-        extraActions: const [],
-      ),
+      backgroundColor: const Color(0xFFFFF7F2),
+      appBar: const OwnerAppBar(title: 'Kondisi Stok'),
       body: stockItemsAsync.when(
         data: (stockItems) {
           if (stockItems.isEmpty) {
@@ -168,8 +164,15 @@ class AllStockScreen extends ConsumerWidget {
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(16.r),
         border: Border.all(color: Colors.grey[200]!),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -239,8 +242,15 @@ class AllStockScreen extends ConsumerWidget {
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(16.r),
         border: Border.all(color: Colors.grey[200]!),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [

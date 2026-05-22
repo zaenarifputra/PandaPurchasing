@@ -91,6 +91,7 @@ class ProductRepositoryImpl implements ProductRepository {
         'tipe': _mapTipeToDb(product.categoryId),
         'varian': _mapVarianToDb(product.name),
         'harga': product.price,
+        'deskripsi': product.description,
         'is_active': product.isAvailable,
       };
 
@@ -109,6 +110,7 @@ class ProductRepositoryImpl implements ProductRepository {
         'tipe': _mapTipeToDb(product.categoryId),
         'varian': _mapVarianToDb(product.name),
         'harga': product.price,
+        'deskripsi': product.description,
         'is_active': product.isAvailable,
       };
 
@@ -133,13 +135,17 @@ class ProductRepositoryImpl implements ProductRepository {
   Product _mapToProduct(Map<String, dynamic> json) {
     final tipe = json['tipe'] as String;
     final varian = json['varian'] as String;
+    final description = json['deskripsi']?.toString();
 
     return Product(
       id: json['id'].toString(),
       name: _formatProductName(tipe, varian),
       categoryId: tipe,
       categoryName: _formatTipeName(tipe),
-      description: _getDescription(tipe),
+      description:
+          description != null && description.trim().isNotEmpty
+              ? description
+              : _getDescription(tipe),
       price: json['harga'] as int,
       isAvailable: json['is_active'] as bool? ?? true,
       isMix: varian == 'mix',
@@ -159,9 +165,7 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   String _formatProductName(String tipe, String varian) {
-    final tipeName = _formatTipeName(tipe);
-    final varianName = _formatVarianName(varian);
-    return '$tipeName - $varianName';
+    return _formatVarianName(varian);
   }
 
   String _formatTipeName(String tipe) {
@@ -194,7 +198,12 @@ class ProductRepositoryImpl implements ProductRepository {
       case 'mix':
         return 'Mix';
       default:
-        return varian;
+        return varian
+            .replaceAll('_', ' ')
+            .split(' ')
+            .where((word) => word.isNotEmpty)
+            .map((word) => word[0].toUpperCase() + word.substring(1))
+            .join(' ');
     }
   }
 
@@ -238,6 +247,6 @@ class ProductRepositoryImpl implements ProductRepository {
     if (productName.contains('Nori')) return 'nori';
     if (productName.contains('Lumpia')) return 'lumpia';
     if (productName.contains('Mix')) return 'mix';
-    return 'ayam_ori'; // default
+    return productName.trim().replaceAll(RegExp(r'\s+'), '_').toLowerCase();
   }
 }

@@ -133,6 +133,29 @@ class AuthRepositoryMock implements AuthRepository {
   }
 
   @override
+  Future<UserModel> findUserByPhone(String noTelepon) async {
+    await Future.delayed(const Duration(milliseconds: 500));
+    final digits = noTelepon.replaceAll(RegExp(r'[^0-9]'), '');
+    final userData = _dummyUsers.firstWhere((user) {
+      final phone = user['noTelepon']?.toString() ?? '';
+      return phone.replaceAll(RegExp(r'[^0-9]'), '') == digits;
+    }, orElse: () => throw Exception('Nomor HP tidak ditemukan'));
+
+    return UserModel.fromJson(userData);
+  }
+
+  @override
+  Future<void> resetPasswordByUserId({
+    required String userId,
+    required String newPassword,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 500));
+    if (!_dummyUsers.any((user) => user['id'] == userId)) {
+      throw Exception('Akun tidak ditemukan');
+    }
+  }
+
+  @override
   Future<void> logout() async {
     // Simulate network delay
     await Future.delayed(const Duration(milliseconds: 500));

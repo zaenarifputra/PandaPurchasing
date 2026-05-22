@@ -21,8 +21,15 @@ import '../../../shared/widgets/success_dialog.dart';
 /// Token didapat dari query parameter URL.
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   final String token;
+  final String? userId;
+  final String? phone;
 
-  const ResetPasswordScreen({super.key, required this.token});
+  const ResetPasswordScreen({
+    super.key,
+    required this.token,
+    this.userId,
+    this.phone,
+  });
 
   @override
   ConsumerState<ResetPasswordScreen> createState() =>
@@ -43,13 +50,54 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   void _handleResetPassword() {
     if (_formKey.currentState!.validate()) {
-      ref
-          .read(authProvider.notifier)
-          .resetPassword(
-            token: widget.token,
-            newPassword: _passwordController.text,
-          );
+      final notifier = ref.read(authProvider.notifier);
+      if (widget.userId != null && widget.userId!.isNotEmpty) {
+        notifier.resetPasswordByUserId(
+          userId: widget.userId!,
+          newPassword: _passwordController.text,
+        );
+      } else {
+        notifier.resetPassword(
+          token: widget.token,
+          newPassword: _passwordController.text,
+        );
+      }
     }
+  }
+
+  void _showSuccessDialog() {
+    showSuccessDialog(
+      context: context,
+      title: 'Password Berhasil Direset',
+      message:
+          'Password Anda telah berhasil direset. Silakan login dengan password baru.',
+      onConfirm: () {
+        context.go(RouteConstants.login);
+      },
+    );
+  }
+
+  void _showErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text('Reset Gagal'),
+            content: Text(message.replaceAll('Exception: ', '')),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  ref.read(authProvider.notifier).clearError();
+                },
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
+    );
   }
 
   @override
@@ -60,16 +108,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     ref.listen<AuthState>(authProvider, (previous, next) {
       next.maybeWhen(
         initial: () {
-          // Show success dialog
-          showSuccessDialog(
-            context: context,
-            title: 'Password Berhasil Direset',
-            message:
-                'Password Anda telah berhasil direset. Silakan login dengan password baru.',
-            onConfirm: () {
-              context.go(RouteConstants.login);
-            },
-          );
+          _showSuccessDialog();
+        },
+        error: (message) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _showErrorDialog(message);
+          });
         },
         orElse: () {},
       );
@@ -108,10 +152,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
                   // Subtitle
                   Text(
-                    'Password harus minimal 8 karakter',
+                    widget.phone != null && widget.phone!.isNotEmpty
+                        ? 'Password baru untuk nomor ${widget.phone}'
+                        : 'Password harus minimal 8 karakter',
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textSecondary,
                     ),
+                    textAlign: TextAlign.center,
                   ),
 
                   const SizedBox(height: 40),

@@ -138,6 +138,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = ref.watch(currentUserProvider);
+    final nama = currentUser?.namaLengkap ?? 'Pekerja';
+    final role = currentUser?.role.toUpperCase() ?? 'KASIR';
+    final email = currentUser?.email ?? '${currentUser?.username ?? "pekerja"}@pandapurchasing.com';
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -161,12 +166,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Profile Card
-                const ProfileCard(
-                  name: 'Budi',
+                ProfileCard(
+                  name: nama,
                   role: 'Dimsum Bakaran',
-                  position: 'Kasir',
-                  employeeId: 'RK-2024-0812',
-                  email: 'budi.aja@email.com',
+                  position: role,
+                  employeeId: 'ID: ${currentUser?.id.substring(0, 8).toUpperCase() ?? "P-001"}',
+                  email: email,
                 ),
 
                 const SizedBox(height: AppDimensions.spacing24),

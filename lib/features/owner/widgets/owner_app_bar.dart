@@ -3,8 +3,91 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/constants/route_constants.dart';
+import '../../../providers/auth_provider.dart';
 import 'profile_bottom_sheet.dart';
+
+final ownerNotificationBadgeProvider =
+    StateNotifierProvider<OwnerNotificationBadgeNotifier, bool>(
+      (ref) => OwnerNotificationBadgeNotifier(ref),
+    );
+
+class OwnerNotificationBadgeNotifier extends StateNotifier<bool> {
+  final Ref _ref;
+  RealtimeChannel? _channel;
+  bool _isListening = false;
+
+  OwnerNotificationBadgeNotifier(this._ref) : super(false);
+
+  void startListening() {
+    if (_isListening) return;
+    _isListening = true;
+
+    _channel = Supabase.instance.client
+        .channel('owner_global_notification_badge')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'transaksi',
+          callback: (_) => markUnread(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'stok_rusak',
+          callback: (_) => markUnread(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'restock_log',
+          callback: (_) => markUnread(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'produk',
+          callback: (_) => markUnread(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'app_notifications',
+          callback: (_) => markUnread(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'users',
+          callback: (payload) {
+            final currentUser = _ref.read(currentUserProvider);
+            final changedUserId = payload.newRecord['id']?.toString();
+            if (currentUser != null && changedUserId == currentUser.id) {
+              _ref.read(authProvider.notifier).refreshCurrentUser();
+            }
+          },
+        );
+
+    _channel?.subscribe();
+  }
+
+  void markUnread() {
+    if (!mounted) return;
+    state = true;
+  }
+
+  void clear() {
+    if (!mounted) return;
+    state = false;
+  }
+
+  @override
+  void dispose() {
+    _channel?.unsubscribe();
+    super.dispose();
+  }
+}
 
 /// AppBar bersama untuk semua layar Owner.
 ///
@@ -12,7 +95,8 @@ import 'profile_bottom_sheet.dart';
 /// - Logo panda (klik → ProfileBottomSheet)
 /// - Judul halaman
 /// - Ikon notifikasi dengan badge unread (klik → NotificationScreen)
-class OwnerAppBar extends ConsumerWidget implements PreferredSizeWidget {
+class OwnerAppBar extends ConsumerStatefulWidget
+    implements PreferredSizeWidget {
   final String title;
   final int unreadCount;
   final List<Widget>? extraActions;
@@ -21,7 +105,7 @@ class OwnerAppBar extends ConsumerWidget implements PreferredSizeWidget {
   const OwnerAppBar({
     super.key,
     required this.title,
-    this.unreadCount = 1, // default 1 agar badge terlihat
+    this.unreadCount = 0,
     this.extraActions,
     this.bottom,
   });
@@ -29,17 +113,33 @@ class OwnerAppBar extends ConsumerWidget implements PreferredSizeWidget {
   static const Color _primaryRed = Color(0xFFB71C1C);
 
   @override
-  Size get preferredSize => Size.fromHeight(
-      kToolbarHeight + (bottom?.preferredSize.height ?? 0.0));
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0.0));
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OwnerAppBar> createState() => _OwnerAppBarState();
+}
+
+class _OwnerAppBarState extends ConsumerState<OwnerAppBar> {
+  static const Color _primaryRed = OwnerAppBar._primaryRed;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(ownerNotificationBadgeProvider.notifier).startListening();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final showBadge =
+        widget.unreadCount > 0 || ref.watch(ownerNotificationBadgeProvider);
+
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
-      surfaceTintColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
       shadowColor: Colors.black.withValues(alpha: 0.08),
-      bottom: bottom,
+      bottom: widget.bottom,
       title: Row(
         children: [
           // ── Logo Panda (klik → ProfileBottomSheet) ──
@@ -74,7 +174,7 @@ class OwnerAppBar extends ConsumerWidget implements PreferredSizeWidget {
 
           // ── Judul halaman ──
           Text(
-            title,
+            widget.title,
             style: GoogleFonts.lexend(
               fontSize: 17.sp,
               fontWeight: FontWeight.w700,
@@ -85,11 +185,14 @@ class OwnerAppBar extends ConsumerWidget implements PreferredSizeWidget {
       ),
       actions: [
         // Extra actions jika ada
-        if (extraActions != null) ...extraActions!,
+        if (widget.extraActions != null) ...widget.extraActions!,
 
         // ── Ikon Notifikasi dengan Badge ──
         GestureDetector(
-          onTap: () => context.push(RouteConstants.notifikasi),
+          onTap: () {
+            ref.read(ownerNotificationBadgeProvider.notifier).clear();
+            context.push(RouteConstants.notifikasi);
+          },
           child: Padding(
             padding: EdgeInsets.only(right: 16.w),
             child: Stack(
@@ -110,26 +213,17 @@ class OwnerAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 ),
 
                 // Badge unread count
-                if (unreadCount > 0)
+                if (showBadge)
                   Positioned(
-                    top: 4.h,
-                    right: 4.w,
+                    top: 8.h,
+                    right: 8.w,
                     child: Container(
-                      width: 16.w,
-                      height: 16.w,
-                      decoration: const BoxDecoration(
+                      width: 10.w,
+                      height: 10.w,
+                      decoration: BoxDecoration(
                         color: _primaryRed,
                         shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          unreadCount > 9 ? '9+' : '$unreadCount',
-                          style: GoogleFonts.lexend(
-                            fontSize: 9.sp,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
+                        border: Border.all(color: Colors.white, width: 1.5),
                       ),
                     ),
                   ),

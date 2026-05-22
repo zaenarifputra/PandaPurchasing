@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/app_dimensions.dart';
@@ -14,6 +15,7 @@ class CustomTextField extends StatefulWidget {
   final bool obscureText;
   final bool isPassword;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final String? Function(String?)? validator;
   final void Function(String)? onChanged;
 
@@ -28,6 +30,7 @@ class CustomTextField extends StatefulWidget {
     this.obscureText = false,
     this.isPassword = false,
     this.keyboardType,
+    this.inputFormatters,
     this.validator,
     this.onChanged,
   });
@@ -77,6 +80,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
             controller: widget.controller,
             obscureText: widget.obscureText || _obscureText,
             keyboardType: widget.keyboardType,
+            inputFormatters: widget.inputFormatters,
             style: AppTextStyles.inputText,
             validator: widget.validator,
             onChanged: widget.onChanged,

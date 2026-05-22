@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -7,152 +8,53 @@ import '../widgets/transaction_filter_chip.dart';
 import '../widgets/transaction_summary_card.dart';
 import '../widgets/transaction_detail_modal.dart';
 import '../../../../models/transaction_model.dart';
+import '../../../../providers/transaction_provider.dart';
 import '../../widgets/owner_bottom_nav.dart';
 import '../../widgets/owner_app_bar.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-class TransactionScreen extends StatefulWidget {
+class TransactionScreen extends ConsumerStatefulWidget {
   const TransactionScreen({super.key});
 
   @override
-  State<TransactionScreen> createState() => _TransactionScreenState();
+  ConsumerState<TransactionScreen> createState() => _TransactionScreenState();
 }
 
-class _TransactionScreenState extends State<TransactionScreen> {
+class _TransactionScreenState extends ConsumerState<TransactionScreen> {
   PaymentMethod? _selectedFilter;
   DateTime _selectedDate = DateTime.now();
+  bool _isMonthFilter = false;
+  RealtimeChannel? _transactionChannel;
 
-  // Mock data - nanti akan diganti dengan data dari API
-  final List<Transaction> _mockTransactions = [
-    Transaction(
-      id: '1',
-      transactionNumber: '#0042',
-      transactionDate: DateTime.now().subtract(const Duration(hours: 2)),
-      cashierId: '2',
-      cashierName: 'Siti',
-      paymentMethod: PaymentMethod.tunai,
-      status: TransactionStatus.aktif,
-      items: const [
-        TransactionItem(
-          productId: 'kk-1',
-          productName: 'Kukus Kecil',
-          quantity: 2,
-          pricePerItem: 15000,
-        ),
-        TransactionItem(
-          productId: 'kk-2',
-          productName: 'Bakar Pedas',
-          quantity: 1,
-          pricePerItem: 12000,
-        ),
-        TransactionItem(
-          productId: 'kk-3',
-          productName: 'Es Teh',
-          quantity: 3,
-          pricePerItem: 5000,
-        ),
-      ],
-    ),
-    Transaction(
-      id: '2',
-      transactionNumber: '#0041',
-      transactionDate: DateTime.now().subtract(const Duration(hours: 4)),
-      cashierId: '2',
-      cashierName: 'Siti',
-      paymentMethod: PaymentMethod.qris,
-      status: TransactionStatus.aktif,
-      items: const [
-        TransactionItem(
-          productId: 'kb-1',
-          productName: 'Paket Komplit',
-          quantity: 4,
-          pricePerItem: 25000,
-        ),
-        TransactionItem(
-          productId: 'kb-2',
-          productName: 'Kerupuk Kaleng',
-          quantity: 2,
-          pricePerItem: 14250,
-        ),
-      ],
-    ),
-    Transaction(
-      id: '3',
-      transactionNumber: '#0040',
-      transactionDate: DateTime.now().subtract(const Duration(hours: 5)),
-      cashierId: '3',
-      cashierName: 'Budi',
-      paymentMethod: PaymentMethod.tunai,
-      status: TransactionStatus.dibatalkan,
-      items: const [
-        TransactionItem(
-          productId: 'kk-4',
-          productName: 'Nasi Goreng Gila',
-          quantity: 1,
-          pricePerItem: 25000,
-        ),
-      ],
-    ),
-    Transaction(
-      id: '4',
-      transactionNumber: '#0039',
-      transactionDate: DateTime.now().subtract(const Duration(hours: 6)),
-      cashierId: '2',
-      cashierName: 'Siti',
-      paymentMethod: PaymentMethod.tunai,
-      status: TransactionStatus.aktif,
-      items: const [
-        TransactionItem(
-          productId: 'kb-3',
-          productName: 'Kukus Besar',
-          quantity: 1,
-          pricePerItem: 20000,
-        ),
-        TransactionItem(
-          productId: 'mt-1',
-          productName: 'Es Jeruk',
-          quantity: 1,
-          pricePerItem: 12000,
-        ),
-      ],
-    ),
-    Transaction(
-      id: '5',
-      transactionNumber: '#0038',
-      transactionDate: DateTime.now().subtract(const Duration(hours: 7)),
-      cashierId: '3',
-      cashierName: 'Budi',
-      paymentMethod: PaymentMethod.qris,
-      status: TransactionStatus.aktif,
-      items: const [
-        TransactionItem(
-          productId: 'ao-1',
-          productName: 'Sate Maranggi',
-          quantity: 10,
-          pricePerItem: 4000,
-        ),
-      ],
-    ),
-  ];
-
-  List<Transaction> get _filteredTransactions {
-    if (_selectedFilter == null) {
-      return _mockTransactions;
-    }
-    return _mockTransactions
-        .where((t) => t.paymentMethod == _selectedFilter)
-        .toList();
+  @override
+  void initState() {
+    super.initState();
+    _setupRealtime();
   }
 
-  double get _totalToday {
-    return _filteredTransactions
-        .where((t) => t.status == TransactionStatus.aktif)
-        .fold(0.0, (sum, t) => sum + t.totalAmount);
+  void _setupRealtime() {
+    _transactionChannel = Supabase.instance.client
+        .channel('public:transaction_screen')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'transaksi',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allTransactionsProvider);
+              ref.invalidate(filteredTransactionsProvider);
+              ref.invalidate(todayRevenueProvider);
+              ref.invalidate(todayTransactionCountProvider);
+            }
+          },
+        );
+    _transactionChannel?.subscribe();
   }
 
-  int get _transactionCount {
-    return _filteredTransactions
-        .where((t) => t.status == TransactionStatus.aktif)
-        .length;
+  @override
+  void dispose() {
+    _transactionChannel?.unsubscribe();
+    super.dispose();
   }
 
   void _showTransactionDetail(Transaction transaction) {
@@ -189,6 +91,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
     if (picked != null && picked != _selectedDate) {
       setState(() {
         _selectedDate = picked;
+        _isMonthFilter = false;
       });
     }
   }
@@ -219,8 +122,43 @@ class _TransactionScreenState extends State<TransactionScreen> {
     if (picked != null) {
       setState(() {
         _selectedDate = DateTime(picked.year, picked.month, 1);
+        _isMonthFilter = true;
       });
     }
+  }
+
+  bool _matchesSelectedPeriod(DateTime date) {
+    final localDate = date.toLocal();
+    if (_isMonthFilter) {
+      return localDate.year == _selectedDate.year &&
+          localDate.month == _selectedDate.month;
+    }
+
+    return localDate.year == _selectedDate.year &&
+        localDate.month == _selectedDate.month &&
+        localDate.day == _selectedDate.day;
+  }
+
+  List<Transaction> _visibleTransactions(List<Transaction> transactions) {
+    return transactions.where((transaction) {
+      final matchesPeriod = _matchesSelectedPeriod(transaction.transactionDate);
+      final matchesPayment =
+          _selectedFilter == null ||
+          transaction.paymentMethod == _selectedFilter;
+      return matchesPeriod && matchesPayment;
+    }).toList();
+  }
+
+  int _sumActiveRevenue(List<Transaction> transactions) {
+    return transactions
+        .where((transaction) => transaction.status == TransactionStatus.aktif)
+        .fold<int>(0, (sum, transaction) => sum + transaction.totalAmount);
+  }
+
+  int _countActiveTransactions(List<Transaction> transactions) {
+    return transactions
+        .where((transaction) => transaction.status == TransactionStatus.aktif)
+        .length;
   }
 
   void _showFilterOptions() {
@@ -282,8 +220,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Watch transaction data from Supabase
+    final transactionsAsync = ref.watch(allTransactionsProvider);
+
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFFFF7F2),
       appBar: const OwnerAppBar(title: 'Riwayat Transaksi'),
       body: Column(
         children: [
@@ -297,9 +238,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   label: 'Semua',
                   isSelected: _selectedFilter == null,
                   onTap: () {
-                    setState(() {
-                      _selectedFilter = null;
-                    });
+                    setState(() => _selectedFilter = null);
+                    ref.read(transactionFilterProvider.notifier).state = null;
                   },
                 ),
                 SizedBox(width: 8.w),
@@ -307,9 +247,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   label: 'Tunai',
                   isSelected: _selectedFilter == PaymentMethod.tunai,
                   onTap: () {
-                    setState(() {
-                      _selectedFilter = PaymentMethod.tunai;
-                    });
+                    setState(() => _selectedFilter = PaymentMethod.tunai);
+                    ref.read(transactionFilterProvider.notifier).state =
+                        PaymentMethod.tunai;
                   },
                 ),
                 SizedBox(width: 8.w),
@@ -317,9 +257,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   label: 'QRIS',
                   isSelected: _selectedFilter == PaymentMethod.qris,
                   onTap: () {
-                    setState(() {
-                      _selectedFilter = PaymentMethod.qris;
-                    });
+                    setState(() => _selectedFilter = PaymentMethod.qris);
+                    ref.read(transactionFilterProvider.notifier).state =
+                        PaymentMethod.qris;
                   },
                 ),
               ],
@@ -332,19 +272,61 @@ class _TransactionScreenState extends State<TransactionScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: TransactionSummaryCard(
-                    title: 'Total Hari Ini',
-                    value:
-                        'Rp ${NumberFormat('#,###', 'id_ID').format(_totalToday)}',
-                    valueColor: const Color(0xFFB71C1C),
+                  child: transactionsAsync.when(
+                    data: (transactions) {
+                      final visibleTransactions = _visibleTransactions(
+                        transactions,
+                      );
+                      final revenue = _sumActiveRevenue(visibleTransactions);
+                      return TransactionSummaryCard(
+                        title: 'Total Hari Ini',
+                        value:
+                            'Rp ${NumberFormat('#,###', 'id_ID').format(revenue)}',
+                        valueColor: const Color(0xFFB71C1C),
+                      );
+                    },
+                    loading:
+                        () => TransactionSummaryCard(
+                          title: 'Total Hari Ini',
+                          value: '...',
+                          valueColor: const Color(0xFFB71C1C),
+                        ),
+                    error:
+                        (_, __) => TransactionSummaryCard(
+                          title: 'Total Hari Ini',
+                          value: 'Rp 0',
+                          valueColor: const Color(0xFFB71C1C),
+                        ),
                   ),
                 ),
                 SizedBox(width: 12.w),
                 Expanded(
-                  child: TransactionSummaryCard(
-                    title: 'Transaksi',
-                    value: _transactionCount.toString(),
-                    valueColor: Colors.black,
+                  child: transactionsAsync.when(
+                    data: (transactions) {
+                      final visibleTransactions = _visibleTransactions(
+                        transactions,
+                      );
+                      final count = _countActiveTransactions(
+                        visibleTransactions,
+                      );
+                      return TransactionSummaryCard(
+                        title: 'Transaksi',
+                        value: count.toString(),
+                        valueColor: Colors.black,
+                      );
+                    },
+                    loading:
+                        () => TransactionSummaryCard(
+                          title: 'Transaksi',
+                          value: '...',
+                          valueColor: Colors.black,
+                        ),
+                    error:
+                        (_, __) => TransactionSummaryCard(
+                          title: 'Transaksi',
+                          value: '0',
+                          valueColor: Colors.black,
+                        ),
                   ),
                 ),
               ],
@@ -358,7 +340,12 @@ class _TransactionScreenState extends State<TransactionScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  DateFormat('dd MMM yyyy', 'id_ID').format(_selectedDate),
+                  _isMonthFilter
+                      ? DateFormat('MMMM yyyy', 'id_ID').format(_selectedDate)
+                      : DateFormat(
+                        'dd MMM yyyy',
+                        'id_ID',
+                      ).format(_selectedDate),
                   style: GoogleFonts.lexend(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w600,
@@ -367,20 +354,21 @@ class _TransactionScreenState extends State<TransactionScreen> {
                 ),
                 Row(
                   children: [
-                    Text(
-                      DateFormat('EEEE', 'id_ID').format(_selectedDate),
-                      style: GoogleFonts.lexend(
-                        fontSize: 12.sp,
-                        color: Colors.grey[600],
+                    if (!_isMonthFilter)
+                      Text(
+                        DateFormat('EEEE', 'id_ID').format(_selectedDate),
+                        style: GoogleFonts.lexend(
+                          fontSize: 12.sp,
+                          color: Colors.grey[600],
+                        ),
                       ),
-                    ),
-                    SizedBox(width: 8.w),
+                    if (!_isMonthFilter) SizedBox(width: 8.w),
                     InkWell(
                       onTap: _showFilterOptions,
                       child: Container(
                         padding: EdgeInsets.all(6.w),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFB71C1C).withOpacity(0.1),
+                          color: const Color(0xFFB71C1C).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6.r),
                         ),
                         child: Icon(
@@ -396,30 +384,98 @@ class _TransactionScreenState extends State<TransactionScreen> {
             ),
           ),
 
-          // Transaction List
+          // Transaction List from Supabase
           Expanded(
-            child:
-                _filteredTransactions.isEmpty
-                    ? Center(
-                      child: Text(
-                        'Tidak ada transaksi',
-                        style: GoogleFonts.lexend(
-                          fontSize: 14.sp,
-                          color: Colors.grey[600],
-                        ),
+            child: RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(allTransactionsProvider);
+                ref.invalidate(filteredTransactionsProvider);
+                ref.invalidate(todayRevenueProvider);
+                ref.invalidate(todayTransactionCountProvider);
+              },
+              color: const Color(0xFFB71C1C),
+              child: transactionsAsync.when(
+                data: (transactions) {
+                  final visibleTransactions = _visibleTransactions(
+                    transactions,
+                  );
+
+                  if (visibleTransactions.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: 48.sp,
+                            color: Colors.grey[400],
+                          ),
+                          SizedBox(height: 12.h),
+                          Text(
+                            'Belum ada transaksi',
+                            style: GoogleFonts.lexend(
+                              fontSize: 14.sp,
+                              color: Colors.grey[500],
+                            ),
+                          ),
+                        ],
                       ),
-                    )
-                    : ListView.builder(
-                      padding: EdgeInsets.symmetric(horizontal: 16.w),
-                      itemCount: _filteredTransactions.length,
-                      itemBuilder: (context, index) {
-                        final transaction = _filteredTransactions[index];
-                        return TransactionCard(
-                          transaction: transaction,
-                          onTap: () => _showTransactionDetail(transaction),
-                        );
-                      },
+                    );
+                  }
+                  return ListView.builder(
+                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                    itemCount: visibleTransactions.length,
+                    itemBuilder: (context, index) {
+                      final transaction = visibleTransactions[index];
+                      return TransactionCard(
+                        transaction: transaction,
+                        onTap: () => _showTransactionDetail(transaction),
+                      );
+                    },
+                  );
+                },
+                loading:
+                    () => const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFFB71C1C),
+                      ),
                     ),
+                error:
+                    (error, _) => Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 48.sp,
+                            color: Colors.red[300],
+                          ),
+                          SizedBox(height: 12.h),
+                          Text(
+                            'Gagal memuat transaksi',
+                            style: GoogleFonts.lexend(
+                              fontSize: 14.sp,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          SizedBox(height: 8.h),
+                          TextButton(
+                            onPressed: () {
+                              ref.invalidate(allTransactionsProvider);
+                            },
+                            child: Text(
+                              'Coba Lagi',
+                              style: GoogleFonts.lexend(
+                                color: const Color(0xFFB71C1C),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+              ),
+            ),
           ),
         ],
       ),

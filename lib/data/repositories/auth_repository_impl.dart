@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_repository.dart';
@@ -6,19 +8,17 @@ import '../services/supabase_service.dart';
 import '../services/storage_service.dart';
 import '../services/session_service.dart';
 
-/// Auth Repository Implementation
+/// Auth repository berbasis Supabase Auth.
 ///
-/// Implementasi dari AuthRepository interface.
-/// Menggunakan Supabase Auth resmi untuk autentikasi.
-/// User memasukkan username + password, email di-generate otomatis
-/// sebagai {username}@pandapurchasing.com (internal, user tidak lihat).
+/// Login memakai nomor HP atau username.
 class AuthRepositoryImpl implements AuthRepository {
   final SupabaseService _supabaseService;
   final StorageService _storageService;
   final SessionService _sessionService;
 
-  /// Domain email internal untuk Supabase Auth
   static const String _emailDomain = 'pandapurchasing.com';
+  static const Duration _authTimeout = Duration(seconds: 20);
+  static const Duration _dbTimeout = Duration(seconds: 15);
 
   AuthRepositoryImpl({
     required SupabaseService supabaseService,
@@ -28,88 +28,84 @@ class AuthRepositoryImpl implements AuthRepository {
        _storageService = storageService,
        _sessionService = sessionService;
 
-  /// Generate email internal dari username
   String _generateEmail(String username) => '$username@$_emailDomain';
 
   @override
   Future<UserModel> login(String username, String password) async {
     try {
-      debugPrint('[AUTH] Step 1: Mencari user "$username" di database...');
-      // 1. Cek user di database terlebih dahulu
-      final userData = await _supabaseService.getUserByUsername(username);
+      final input = username.trim();
+      debugPrint('[AUTH] Login input: $input');
 
-      if (userData == null) {
-        debugPrint('[AUTH] Step 1 FAILED: Username "$username" tidak ditemukan');
-        throw Exception('Username tidak ditemukan');
+      final loginTarget = await _resolveLoginTarget(input);
+      final emailCandidates = loginTarget.emailCandidates;
+
+      AuthResponse? authResponse;
+      AuthException? lastAuthException;
+
+      for (final email in emailCandidates) {
+        try {
+          debugPrint('[AUTH] Trying login email: $email');
+          authResponse = await _supabaseService
+              .signInWithPassword(email: email, password: password)
+              .timeout(_authTimeout);
+          lastAuthException = null;
+          break;
+        } on AuthException catch (e) {
+          lastAuthException = e;
+          if (!e.message.contains('Invalid login credentials')) rethrow;
+        }
       }
-      debugPrint('[AUTH] Step 1 OK: User ditemukan — id=${userData['id']}, role=${userData['role']}');
 
-      // 2. Check if user is active
-      final isActive = userData['is_active'] as bool? ?? false;
-      if (!isActive) {
-        debugPrint('[AUTH] Step 2 FAILED: User tidak aktif');
-        throw Exception('Akun Anda tidak aktif. Hubungi admin.');
+      if (authResponse == null) {
+        throw lastAuthException ??
+            const AuthException('Invalid login credentials');
       }
-      debugPrint('[AUTH] Step 2 OK: User aktif');
 
-      // 3. Generate email internal dari username
-      final email = _generateEmail(username);
-      debugPrint('[AUTH] Step 3: Email internal = $email');
-
-      // 4. Login dengan Supabase Auth
-      debugPrint('[AUTH] Step 4: Signing in with Supabase Auth...');
-      final authResponse = await _supabaseService.signInWithPassword(
-        email: email,
-        password: password,
-      );
-
-      if (authResponse.user == null) {
-        debugPrint('[AUTH] Step 4 FAILED: authResponse.user is null');
+      final authUser = authResponse.user;
+      if (authUser == null) {
         throw Exception('Login gagal');
       }
-      debugPrint('[AUTH] Step 4 OK: Auth berhasil, uid=${authResponse.user!.id}');
 
-      // 5. Create local session
-      final accessToken = authResponse.session?.accessToken ?? '';
-      final refreshToken = authResponse.session?.refreshToken ?? '';
-      debugPrint('[AUTH] Step 5: Creating local session...');
+      var userData = await _supabaseService
+          .getUserById(authUser.id)
+          .timeout(_dbTimeout);
+
+      userData ??= loginTarget.userData;
+
+      if (userData == null) {
+        throw Exception('Profil pengguna belum tersedia. Hubungi owner.');
+      }
+
+      final isActive = userData['is_active'] as bool? ?? false;
+      if (!isActive) {
+        throw Exception('Akun Anda tidak aktif. Hubungi admin.');
+      }
 
       await _sessionService.createSession(
-        userId: authResponse.user!.id,
-        accessToken: accessToken,
-        refreshToken: refreshToken,
+        userId: authUser.id,
+        accessToken: authResponse.session?.accessToken ?? '',
+        refreshToken: authResponse.session?.refreshToken ?? '',
         rememberMe: true,
       );
-      debugPrint('[AUTH] Step 5 OK: Local session created');
 
-      // 6. Convert to UserModel — SAFE CASTING
-      final user = UserModel(
-        id: userData['id']?.toString() ?? authResponse.user!.id,
-        username: userData['username']?.toString() ?? username,
-        role: userData['role']?.toString() ?? 'pekerja',
-        namaLengkap: userData['nama_lengkap']?.toString() ?? '',
-        isActive: isActive,
-        createdAt: _parseDateTime(userData['created_at']),
-        updatedAt: _parseDateTime(userData['updated_at']),
+      return _mapToUserModel(
+        userData,
+        fallbackId: authUser.id,
+        fallbackUsername: input,
       );
-
-      debugPrint('[AUTH] Step 6 OK: Login sukses — ${user.username} (${user.role})');
-      return user;
     } on AuthException catch (e) {
-      debugPrint('[AUTH] AuthException: ${e.message} (statusCode: ${e.statusCode})');
-      // Handle Supabase Auth specific errors
       if (e.message.contains('Invalid login credentials')) {
-        throw Exception('Username atau password salah');
+        throw Exception('Nomor HP/username atau password salah');
       }
       if (e.message.contains('Email not confirmed')) {
         throw Exception('Akun belum dikonfirmasi');
       }
       throw Exception('Login gagal: ${e.message}');
+    } on TimeoutException {
+      throw Exception('Koneksi terlalu lama. Periksa internet lalu coba lagi.');
     } catch (e) {
-      debugPrint('[AUTH] Unexpected error: ${e.runtimeType} — $e');
-      if (e.toString().contains('Exception:')) {
-        rethrow;
-      }
+      debugPrint('[AUTH] Login error: ${e.runtimeType} - $e');
+      if (e.toString().contains('Exception:')) rethrow;
       throw Exception('Login gagal: ${e.toString()}');
     }
   }
@@ -123,80 +119,65 @@ class AuthRepositoryImpl implements AuthRepository {
     String? noTelepon,
   }) async {
     try {
-      // 1. Validasi username belum digunakan
-      final isUsernameExists = await _supabaseService.isUsernameExists(
-        username,
-      );
+      final normalizedUsername = username.trim().toLowerCase();
+      final normalizedPhone =
+          noTelepon != null ? _normalizePhone(noTelepon) : null;
+      final authEmail = _generateEmail(normalizedUsername);
+
+      final isUsernameExists = await _supabaseService
+          .isUsernameExists(normalizedUsername)
+          .timeout(_dbTimeout);
       if (isUsernameExists) {
         throw Exception('Username sudah digunakan');
       }
 
-      // 2. Generate email internal untuk Supabase Auth
-      final userEmail = _generateEmail(username);
-
-      // 3. Register ke Supabase Auth
-      final authResponse = await _supabaseService.signUp(
-        email: userEmail,
+      final userData = await _registerPekerjaWithoutEmailRateLimit(
+        username: normalizedUsername,
+        namaLengkap: namaLengkap,
+        email: authEmail,
         password: password,
-        data: {'username': username, 'nama_lengkap': namaLengkap},
+        noTelepon: normalizedPhone,
       );
 
-      if (authResponse.user == null) {
-        throw Exception('Registrasi gagal');
-      }
-
-      // 4. Insert user data ke public.users
-      final userData = await _supabaseService.insertUser({
-        'id': authResponse.user!.id,
-        'username': username,
-        'password_hash': 'managed_by_supabase_auth',
-        'nama_lengkap': namaLengkap,
-        'role': 'pekerja',
-        'is_active': true,
-      });
-
-      // 5. Create local session
-      final accessToken = authResponse.session?.accessToken ?? '';
-      final refreshToken = authResponse.session?.refreshToken ?? '';
-
-      await _sessionService.createSession(
-        userId: authResponse.user!.id,
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-        rememberMe: true,
-      );
-
-      // 6. Convert to UserModel — SAFE CASTING
-      final user = UserModel(
-        id: userData['id']?.toString() ?? authResponse.user!.id,
-        username: userData['username']?.toString() ?? username,
-        role: userData['role']?.toString() ?? 'pekerja',
-        namaLengkap: userData['nama_lengkap']?.toString() ?? namaLengkap,
-        isActive: userData['is_active'] as bool? ?? true,
-        createdAt: _parseDateTime(userData['created_at']),
-        updatedAt: _parseDateTime(userData['updated_at']),
-      );
-
-      return user;
+      return _mapToUserModel(userData, fallbackUsername: normalizedUsername);
     } on AuthException catch (e) {
-      if (e.message.contains('already registered')) {
-        throw Exception('Username sudah terdaftar');
+      if (e.message.contains('already registered') ||
+          e.message.contains('User already registered')) {
+        throw Exception('Email atau username sudah terdaftar');
+      }
+      if (e.message.contains('weak_password')) {
+        throw Exception('Password terlalu lemah, gunakan minimal 8 karakter');
       }
       throw Exception('Registrasi gagal: ${e.message}');
+    } on TimeoutException {
+      throw Exception(
+        'Registrasi terlalu lama. Periksa internet lalu coba lagi.',
+      );
     } catch (e) {
-      if (e.toString().contains('Exception:')) {
-        rethrow;
+      final msg = e.toString().replaceAll('Exception: ', '');
+      if (msg.contains('Username sudah')) rethrow;
+      if (msg.contains('Nomor HP sudah')) rethrow;
+      if (msg.contains('Email sudah')) rethrow;
+      if (msg.contains('duplicate key') || msg.contains('already exists')) {
+        throw Exception('Akun dengan data tersebut sudah terdaftar');
       }
-      throw Exception('Registrasi gagal: ${e.toString()}');
+      if (msg.contains('Invalid login credentials')) {
+        throw Exception(
+          'Akun berhasil tercatat di database, tetapi akun login Auth belum sinkron. Jalankan ulang SQL fix lalu daftar ulang dengan username/nomor berbeda.',
+        );
+      }
+      throw Exception('Registrasi gagal: $msg');
     }
   }
 
   @override
   Future<void> sendPasswordResetEmail(String email) async {
     try {
-      await _supabaseService.resetPasswordForEmail(email);
+      await _supabaseService.resetPasswordForEmail(email).timeout(_authTimeout);
     } on AuthException catch (e) {
       throw Exception('Gagal mengirim email: ${e.message}');
+    } on TimeoutException {
+      throw Exception('Koneksi terlalu lama. Periksa internet lalu coba lagi.');
     } catch (e) {
       throw Exception('Gagal mengirim email: ${e.toString()}');
     }
@@ -208,10 +189,53 @@ class AuthRepositoryImpl implements AuthRepository {
     required String newPassword,
   }) async {
     try {
-      await _supabaseService.updatePassword(newPassword);
+      await _supabaseService.updatePassword(newPassword).timeout(_authTimeout);
     } on AuthException catch (e) {
       throw Exception('Reset password gagal: ${e.message}');
+    } on TimeoutException {
+      throw Exception('Koneksi terlalu lama. Periksa internet lalu coba lagi.');
     } catch (e) {
+      throw Exception('Reset password gagal: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<UserModel> findUserByPhone(String noTelepon) async {
+    try {
+      final userData = await _supabaseService
+          .getUserByPhone(noTelepon)
+          .timeout(_dbTimeout);
+
+      if (userData == null) {
+        throw Exception('Nomor HP tidak ditemukan');
+      }
+
+      if ((userData['is_active'] as bool? ?? false) == false) {
+        throw Exception('Akun tidak aktif. Hubungi owner.');
+      }
+
+      return _mapToUserModel(userData);
+    } on TimeoutException {
+      throw Exception('Koneksi terlalu lama. Periksa internet lalu coba lagi.');
+    } catch (e) {
+      if (e.toString().contains('Exception:')) rethrow;
+      throw Exception('Gagal mencari akun: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> resetPasswordByUserId({
+    required String userId,
+    required String newPassword,
+  }) async {
+    try {
+      await _supabaseService
+          .resetPasswordByUserId(userId: userId, newPassword: newPassword)
+          .timeout(_dbTimeout);
+    } on TimeoutException {
+      throw Exception('Koneksi terlalu lama. Periksa internet lalu coba lagi.');
+    } catch (e) {
+      if (e.toString().contains('Exception:')) rethrow;
       throw Exception('Reset password gagal: ${e.toString()}');
     }
   }
@@ -219,12 +243,10 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> logout() async {
     try {
-      // 1. Sign out dari Supabase Auth
       await _supabaseService.signOut();
-    } catch (e) {
-      // Lanjut clear session meskipun sign out gagal
+    } catch (_) {
+      // Local session still needs to be cleared.
     } finally {
-      // 2. Always clear local session
       await _sessionService.clearSession();
     }
   }
@@ -232,15 +254,9 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<bool> isLoggedIn() async {
     try {
-      // Cek Supabase session yang aktif
-      final session = _supabaseService.currentSession;
-      if (session != null) {
-        return true;
-      }
-
-      // Fallback: cek local session
+      if (_supabaseService.currentSession != null) return true;
       return await _sessionService.isSessionValid();
-    } catch (e) {
+    } catch (_) {
       return false;
     }
   }
@@ -248,63 +264,270 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<UserModel?> getCurrentUser() async {
     try {
-      // 1. Coba ambil user ID dari Supabase Auth session
-      String? userId;
-      
-      final authUser = _supabaseService.currentUser;
-      if (authUser != null) {
-        userId = authUser.id;
-      } else {
-        // Fallback: ambil dari local storage
-        userId = await _storageService.getUserId();
-      }
+      final userId =
+          _supabaseService.currentUser?.id ?? await _storageService.getUserId();
+      if (userId == null) return null;
 
-      if (userId == null) {
-        return null;
-      }
-
-      // 2. Get user profile dari database
       final userData = await _supabaseService.getUserById(userId);
+      if (userData == null) return null;
 
-      if (userData == null) {
-        return null;
-      }
-
-      // 3. Convert to UserModel — SAFE CASTING
-      return UserModel(
-        id: userData['id']?.toString() ?? userId,
-        username: userData['username']?.toString() ?? '',
-        role: userData['role']?.toString() ?? 'pekerja',
-        namaLengkap: userData['nama_lengkap']?.toString() ?? '',
-        isActive: userData['is_active'] as bool? ?? true,
-        createdAt: _parseDateTime(userData['created_at']),
-        updatedAt: _parseDateTime(userData['updated_at']),
-      );
-    } catch (e) {
+      return _mapToUserModel(userData, fallbackId: userId);
+    } catch (_) {
       return null;
     }
   }
 
   @override
   Future<void> refreshToken() async {
+    await _sessionService.refreshSession();
+  }
+
+  Future<_LoginTarget> _resolveLoginTarget(String input) async {
+    if (_looksLikeEmail(input)) {
+      throw Exception('Gunakan nomor HP atau username untuk login');
+    }
+
+    if (_looksLikePhone(input)) {
+      final userData = await _supabaseService
+          .getUserByPhone(input)
+          .timeout(_dbTimeout);
+      if (userData == null) throw Exception('Nomor HP tidak ditemukan');
+
+      return _loginTargetFromUserData(userData);
+    }
+
+    final userData = await _supabaseService
+        .getUserByUsername(input)
+        .timeout(_dbTimeout);
+    if (userData == null) {
+      return _LoginTarget(emailCandidates: [_generateEmail(input)]);
+    }
+
+    return _loginTargetFromUserData(userData);
+  }
+
+  _LoginTarget _loginTargetFromUserData(Map<String, dynamic> userData) {
+    final emails = <String>[];
+
+    void addEmail(String? email) {
+      final clean = email?.trim().toLowerCase();
+      if (clean != null &&
+          clean.isNotEmpty &&
+          _looksLikeEmail(clean) &&
+          !emails.contains(clean)) {
+        emails.add(clean);
+      }
+    }
+
+    final username = userData['username']?.toString();
+    if (username != null && username.trim().isNotEmpty) {
+      addEmail(_generateEmail(username.trim().toLowerCase()));
+    }
+
+    if (emails.isEmpty) {
+      throw Exception('Akun belum memiliki data login valid');
+    }
+
+    return _LoginTarget(emailCandidates: emails, userData: userData);
+  }
+
+  Future<Map<String, dynamic>> _registerPekerjaWithoutEmailRateLimit({
+    required String username,
+    required String namaLengkap,
+    required String email,
+    required String password,
+    String? noTelepon,
+  }) async {
     try {
-      // Supabase auto-refresh token, kita hanya perlu refresh local session
-      await _sessionService.refreshSession();
-    } catch (e) {
-      rethrow;
+      return await _supabaseService
+          .createAuthPekerjaRpc(
+            username: username,
+            namaLengkap: namaLengkap,
+            email: email,
+            password: password,
+            noTelepon: noTelepon,
+          )
+          .timeout(_dbTimeout);
+    } catch (rpcError) {
+      final message = rpcError.toString();
+      final rpcMissing =
+          message.contains('create_auth_pekerja') ||
+          message.contains('PGRST202') ||
+          message.contains('function') ||
+          message.contains('schema cache') ||
+          message.contains('Authentication required') ||
+          message.contains('P0001');
+
+      if (!rpcMissing) rethrow;
+
+      return _registerPekerjaWithSupabaseSignUpFallback(
+        username: username,
+        namaLengkap: namaLengkap,
+        email: email,
+        password: password,
+        noTelepon: noTelepon,
+      );
     }
   }
 
-  // Helper method to safely parse DateTime
+  Future<Map<String, dynamic>> _registerPekerjaWithSupabaseSignUpFallback({
+    required String username,
+    required String namaLengkap,
+    required String email,
+    required String password,
+    String? noTelepon,
+  }) async {
+    final ownerSession = _supabaseService.currentSession;
+    final ownerRefreshToken = ownerSession?.refreshToken;
+    final ownerUserId = ownerSession?.user.id;
+
+    final authResponse = await _supabaseService
+        .signUp(
+          email: email,
+          password: password,
+          data: {
+            'username': username,
+            'nama_lengkap': namaLengkap,
+            'role': 'pekerja',
+            if (noTelepon != null) 'no_telepon': noTelepon,
+          },
+        )
+        .timeout(_authTimeout);
+
+    final newUserId = authResponse.user?.id;
+    if (newUserId == null) {
+      throw Exception('Registrasi gagal');
+    }
+
+    final profileData = {
+      'id': newUserId,
+      'username': username,
+      'password_hash': 'managed_by_supabase_auth',
+      'nama_lengkap': namaLengkap,
+      'role': 'pekerja',
+      'is_active': true,
+      'email': email,
+      'no_telepon': noTelepon,
+    };
+
+    // Restore owner session BEFORE inserting user profile
+    // This ensures the database insert is performed by the authenticated owner
+    await _restoreOwnerSessionIfNeeded(
+      ownerRefreshToken: ownerRefreshToken,
+      ownerUserId: ownerUserId,
+    );
+
+    final userData = await _insertUserProfile(profileData, newUserId);
+
+    return userData;
+  }
+
+  Future<Map<String, dynamic>> _insertUserProfile(
+    Map<String, dynamic> profileData,
+    String newUserId,
+  ) async {
+    try {
+      return await _supabaseService
+          .insertUserRpc(profileData)
+          .timeout(_dbTimeout);
+    } catch (rpcError) {
+      if (rpcError is PostgrestException && rpcError.code == '23505') {
+        // Trigger already created the user profile
+        return profileData;
+      }
+
+      final existing = await _supabaseService
+          .getUserById(newUserId)
+          .timeout(_dbTimeout);
+      if (existing != null) return existing;
+
+      try {
+        return await _supabaseService
+            .insertUser(profileData)
+            .timeout(_dbTimeout);
+      } catch (e) {
+        if (e is PostgrestException && e.code == '23505') {
+          return profileData;
+        }
+
+        try {
+          final legacyData =
+              Map<String, dynamic>.from(profileData)
+                ..remove('email')
+                ..remove('no_telepon');
+
+          return await _supabaseService
+              .insertUser(legacyData)
+              .timeout(_dbTimeout);
+        } catch (legacyError) {
+          if (legacyError is PostgrestException &&
+              legacyError.code == '23505') {
+            return profileData;
+          }
+          rethrow;
+        }
+      }
+    }
+  }
+
+  bool _looksLikeEmail(String value) => value.contains('@');
+
+  bool _looksLikePhone(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length >= 9;
+  }
+
+  String _normalizePhone(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('62')) return '+$digits';
+    if (digits.startsWith('0')) return '+62${digits.substring(1)}';
+    return '+62$digits';
+  }
+
+  Future<void> _restoreOwnerSessionIfNeeded({
+    required String? ownerRefreshToken,
+    required String? ownerUserId,
+  }) async {
+    if (ownerRefreshToken == null || ownerUserId == null) return;
+    if (_supabaseService.currentUser?.id == ownerUserId) return;
+
+    await _supabaseService
+        .restoreSession(ownerRefreshToken)
+        .timeout(_authTimeout);
+  }
+
+  UserModel _mapToUserModel(
+    Map<String, dynamic> userData, {
+    String? fallbackId,
+    String? fallbackUsername,
+  }) {
+    return UserModel(
+      id: userData['id']?.toString() ?? fallbackId ?? '',
+      username: userData['username']?.toString() ?? fallbackUsername ?? '',
+      role: userData['role']?.toString() ?? 'pekerja',
+      namaLengkap: userData['nama_lengkap']?.toString() ?? '',
+      email: userData['email']?.toString(),
+      noTelepon: userData['no_telepon']?.toString(),
+      isActive: userData['is_active'] as bool? ?? true,
+      createdAt: _parseDateTime(userData['created_at']),
+      updatedAt: _parseDateTime(userData['updated_at']),
+    );
+  }
+
   DateTime _parseDateTime(dynamic value) {
     if (value == null) return DateTime.now();
     try {
-      if (value is String) {
-        return DateTime.parse(value);
-      }
+      if (value is String) return DateTime.parse(value);
       return DateTime.now();
-    } catch (e) {
+    } catch (_) {
       return DateTime.now();
     }
   }
+}
+
+class _LoginTarget {
+  final List<String> emailCandidates;
+  final Map<String, dynamic>? userData;
+
+  const _LoginTarget({required this.emailCandidates, this.userData});
 }

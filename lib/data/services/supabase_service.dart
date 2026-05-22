@@ -113,14 +113,26 @@ class SupabaseService {
     try {
       final response = await client.rpc(
         'get_user_by_username',
-        params: {'p_username': username},
+        params: {'p_username': username.trim().toLowerCase()},
       );
+      if (response is Map<String, dynamic>) {
+        return response;
+      }
       if (response is List && response.isNotEmpty) {
         return Map<String, dynamic>.from(response[0]);
       }
       return null;
     } catch (e) {
-      rethrow;
+      // Fallback for databases that have not installed the RPC yet.
+      try {
+        return await client
+            .from('users')
+            .select()
+            .eq('username', username.trim().toLowerCase())
+            .maybeSingle();
+      } catch (_) {
+        rethrow;
+      }
     }
   }
 
@@ -141,6 +153,84 @@ class SupabaseService {
       final response =
           await client.from('users').insert(userData).select().single();
       return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Insert new user via RPC (bypasses RLS with SECURITY DEFINER)
+  Future<Map<String, dynamic>> insertUserRpc(
+    Map<String, dynamic> userData,
+  ) async {
+    try {
+      final response = await client.rpc(
+        'create_pekerja',
+        params: {
+          'p_id': userData['id'],
+          'p_username': userData['username'],
+          'p_nama_lengkap': userData['nama_lengkap'],
+          'p_password_hash':
+              userData['password_hash'] ?? 'managed_by_supabase_auth',
+          'p_role': userData['role'] ?? 'pekerja',
+          'p_is_active': userData['is_active'] ?? true,
+          'p_email': userData['email'],
+          'p_no_telepon': userData['no_telepon'],
+        },
+      );
+      if (response is Map<String, dynamic>) {
+        return response;
+      }
+      // Fallback: fetch the user we just created
+      return await getUserById(userData['id']) ?? userData;
+    } catch (e) {
+      // If RPC doesn't exist, fallback to direct insert
+      try {
+        return await insertUser(userData);
+      } catch (_) {
+        rethrow;
+      }
+    }
+  }
+
+  /// Create a worker in auth.users and public.users without sending email.
+  ///
+  /// Requires the `create_auth_pekerja` SECURITY DEFINER RPC from migration 007.
+  Future<Map<String, dynamic>> createAuthPekerjaRpc({
+    required String username,
+    required String namaLengkap,
+    required String email,
+    required String password,
+    String? noTelepon,
+  }) async {
+    try {
+      final response = await client.rpc(
+        'create_auth_pekerja',
+        params: {
+          'p_username': username,
+          'p_nama_lengkap': namaLengkap,
+          'p_email': email,
+          'p_password': password,
+          'p_no_telepon': noTelepon,
+        },
+      );
+
+      if (response is Map<String, dynamic>) {
+        return response;
+      }
+      if (response is List && response.isNotEmpty) {
+        return Map<String, dynamic>.from(response.first);
+      }
+
+      throw Exception('RPC create_auth_pekerja tidak mengembalikan data');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Set/restore a session from refresh token
+  Future<void> restoreSession(String refreshToken) async {
+    try {
+      await client.auth.setSession(refreshToken);
     } catch (e) {
       rethrow;
     }
@@ -178,5 +268,56 @@ class SupabaseService {
     } catch (e) {
       rethrow;
     }
+  }
+
+  /// Get user profile by phone number.
+  Future<Map<String, dynamic>?> getUserByPhone(String noTelepon) async {
+    try {
+      final normalized = _normalizePhone(noTelepon);
+      try {
+        final rpcResponse = await client.rpc(
+          'get_user_by_phone_for_reset',
+          params: {'p_no_telepon': normalized},
+        );
+        if (rpcResponse is Map<String, dynamic>) return rpcResponse;
+        if (rpcResponse is List && rpcResponse.isNotEmpty) {
+          return Map<String, dynamic>.from(rpcResponse.first);
+        }
+      } catch (_) {
+        // Fallback for databases that have not installed the RPC yet.
+      }
+
+      final response =
+          await client
+              .from('users')
+              .select()
+              .or('no_telepon.eq.$normalized,no_telepon.eq.$noTelepon')
+              .maybeSingle();
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Reset password directly through an RPC.
+  Future<void> resetPasswordByUserId({
+    required String userId,
+    required String newPassword,
+  }) async {
+    try {
+      await client.rpc(
+        'reset_user_password_direct',
+        params: {'p_user_id': userId, 'p_new_password': newPassword},
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  String _normalizePhone(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('62')) return '+$digits';
+    if (digits.startsWith('0')) return '+62${digits.substring(1)}';
+    return '+62$digits';
   }
 }

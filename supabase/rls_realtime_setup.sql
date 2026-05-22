@@ -91,6 +91,62 @@ ALTER TABLE public.detail_mix ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.restock_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stok_rusak ENABLE ROW LEVEL SECURITY;
 
+-- Produk custom dan log notifikasi aplikasi
+ALTER TABLE public.produk ADD COLUMN IF NOT EXISTS deskripsi TEXT;
+
+DO $$
+DECLARE
+  v_constraint RECORD;
+BEGIN
+  FOR v_constraint IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.produk'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%varian%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.produk DROP CONSTRAINT IF EXISTS %I', v_constraint.conname);
+  END LOOP;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.app_notifications (
+  id BIGSERIAL PRIMARY KEY,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  source_table TEXT,
+  source_id TEXT,
+  created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.app_notifications ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS app_notifications_select_owner ON public.app_notifications;
+DROP POLICY IF EXISTS app_notifications_insert_owner ON public.app_notifications;
+DROP POLICY IF EXISTS app_notifications_delete_owner ON public.app_notifications;
+
+CREATE POLICY app_notifications_select_owner ON public.app_notifications
+  FOR SELECT TO authenticated
+  USING (
+    EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
+  );
+
+CREATE POLICY app_notifications_insert_owner ON public.app_notifications
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
+  );
+
+CREATE POLICY app_notifications_delete_owner ON public.app_notifications
+  FOR DELETE TO authenticated
+  USING (
+    EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
+  );
+
+GRANT SELECT, INSERT, DELETE ON public.app_notifications TO authenticated;
+GRANT USAGE, SELECT ON SEQUENCE public.app_notifications_id_seq TO authenticated;
+
 -- ============================================================
 -- STEP 4: Enable Realtime pada tabel dashboard
 -- ============================================================
@@ -100,6 +156,10 @@ ALTER TABLE public.stok_rusak ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stok_bahan REPLICA IDENTITY FULL;
 ALTER TABLE public.transaksi REPLICA IDENTITY FULL;
 ALTER TABLE public.produk REPLICA IDENTITY FULL;
+ALTER TABLE public.restock_log REPLICA IDENTITY FULL;
+ALTER TABLE public.stok_rusak REPLICA IDENTITY FULL;
+ALTER TABLE public.users REPLICA IDENTITY FULL;
+ALTER TABLE public.app_notifications REPLICA IDENTITY FULL;
 
 -- Enable Realtime via supabase_realtime publication
 -- (Tambahkan tabel ke publication jika belum ada)
@@ -124,6 +184,30 @@ BEGIN
       ALTER PUBLICATION supabase_realtime ADD TABLE public.produk;
     EXCEPTION WHEN duplicate_object THEN
       RAISE NOTICE 'produk sudah ada di publication';
+    END;
+
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.restock_log;
+    EXCEPTION WHEN duplicate_object THEN
+      RAISE NOTICE 'restock_log sudah ada di publication';
+    END;
+
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.stok_rusak;
+    EXCEPTION WHEN duplicate_object THEN
+      RAISE NOTICE 'stok_rusak sudah ada di publication';
+    END;
+
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.users;
+    EXCEPTION WHEN duplicate_object THEN
+      RAISE NOTICE 'users sudah ada di publication';
+    END;
+
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.app_notifications;
+    EXCEPTION WHEN duplicate_object THEN
+      RAISE NOTICE 'app_notifications sudah ada di publication';
     END;
   END IF;
 END $$;

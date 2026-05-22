@@ -1,22 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/utils/dialog_utils.dart';
+import '../../../../data/services/app_notification_service.dart';
+import '../../../../models/product_model.dart';
+import '../../../../providers/product_provider.dart';
+import '../../../../providers/repository_providers.dart';
 
-class AddProductSheet extends StatefulWidget {
+class AddProductSheet extends ConsumerStatefulWidget {
   const AddProductSheet({super.key});
 
   @override
-  State<AddProductSheet> createState() => _AddProductSheetState();
+  ConsumerState<AddProductSheet> createState() => _AddProductSheetState();
 }
 
-class _AddProductSheetState extends State<AddProductSheet> {
+class _AddProductSheetState extends ConsumerState<AddProductSheet> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _variantController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
 
   String _selectedCategory = 'Kukus Besar';
-  final List<String> _categories = ['Kukus Besar', 'Kukus Kecil', 'Mentai Series'];
+  bool _isSubmitting = false;
+  final List<String> _categories = [
+    'Kukus Besar',
+    'Kukus Kecil',
+    'Mentai Series',
+  ];
 
   @override
   void dispose() {
@@ -107,6 +117,90 @@ class _AddProductSheetState extends State<AddProductSheet> {
     );
   }
 
+  String _categoryId(String label) {
+    switch (label) {
+      case 'Kukus Kecil':
+        return 'kukus_kecil';
+      case 'Mentai Series':
+        return 'mentai';
+      case 'Kukus Besar':
+      default:
+        return 'kukus_besar';
+    }
+  }
+
+  String _categoryName(String label) {
+    switch (label) {
+      case 'Kukus Kecil':
+        return 'Dimsum Kukus Kecil';
+      case 'Mentai Series':
+        return 'Dimsum Mentai';
+      case 'Kukus Besar':
+      default:
+        return 'Dimsum Kukus Besar';
+    }
+  }
+
+  int _parsePrice() {
+    final digits = _priceController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
+  }
+
+  Future<void> _submit() async {
+    final name = _nameController.text.trim();
+    final description = _variantController.text.trim();
+    final price = _parsePrice();
+
+    if (name.isEmpty || description.isEmpty || price <= 0) {
+      AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Kolom Belum Lengkap',
+        message: 'Nama produk, jumlah/varian, dan harga harus diisi.',
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final repository = ref.read(productRepositoryProvider);
+      final product = Product(
+        id: '0',
+        name: name,
+        categoryId: _categoryId(_selectedCategory),
+        categoryName: _categoryName(_selectedCategory),
+        description: description,
+        price: price,
+      );
+
+      final created = await repository.createProduct(product);
+      await AppNotificationService().createNotification(
+        type: 'produk',
+        title: 'Produk Ditambahkan',
+        message: '${created.name} berhasil ditambahkan ke daftar produk.',
+        sourceTable: 'produk',
+        sourceId: created.id,
+      );
+
+      ref.invalidate(productsProvider);
+      ref.invalidate(productsByCategoryProvider);
+
+      if (mounted) {
+        Navigator.pop(context, 'Produk baru berhasil ditambahkan.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Gagal Menyimpan',
+          message: e.toString(),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -137,7 +231,7 @@ class _AddProductSheetState extends State<AddProductSheet> {
               ),
             ),
             SizedBox(height: 24.h),
-            
+
             // Title
             Text(
               'Tambah Produk',
@@ -152,7 +246,10 @@ class _AddProductSheetState extends State<AddProductSheet> {
             // Nama Produk
             _buildLabel('Nama Produk'),
             SizedBox(height: 8.h),
-            _buildTextField(hint: 'Masukkan nama produk', controller: _nameController),
+            _buildTextField(
+              hint: 'Masukkan nama produk',
+              controller: _nameController,
+            ),
             SizedBox(height: 20.h),
 
             // Kategori Menu
@@ -171,7 +268,10 @@ class _AddProductSheetState extends State<AddProductSheet> {
             // Jumlah/Isi Varian
             _buildLabel('Jumlah/Varian'),
             SizedBox(height: 8.h),
-            _buildTextField(hint: 'Contoh: Isi 4 pcs', controller: _variantController),
+            _buildTextField(
+              hint: 'Contoh: Isi 4 pcs',
+              controller: _variantController,
+            ),
             SizedBox(height: 20.h),
 
             // Harga Jual
@@ -188,27 +288,7 @@ class _AddProductSheetState extends State<AddProductSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  if (_nameController.text.trim().isEmpty || 
-                      _variantController.text.trim().isEmpty || 
-                      _priceController.text.trim().isEmpty) {
-                    AppDialogs.showStatusDialog(
-                      context,
-                      isSuccess: false,
-                      title: 'Kolom Belum Lengkap',
-                      message: 'Semua kolom harus diisi terlebih dahulu.',
-                    );
-                    return;
-                  }
-
-                  Navigator.pop(context);
-                  AppDialogs.showStatusDialog(
-                    context,
-                    isSuccess: true,
-                    title: 'Berhasil',
-                    message: 'Produk baru berhasil ditambahkan.',
-                  );
-                },
+                onPressed: _isSubmitting ? null : _submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFB71C1C),
                   padding: EdgeInsets.symmetric(vertical: 16.h),
@@ -216,14 +296,24 @@ class _AddProductSheetState extends State<AddProductSheet> {
                     borderRadius: BorderRadius.circular(12.r),
                   ),
                 ),
-                child: Text(
-                  'Tambah Produk',
-                  style: GoogleFonts.lexend(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
+                child:
+                    _isSubmitting
+                        ? SizedBox(
+                          width: 20.w,
+                          height: 20.w,
+                          child: const CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                        : Text(
+                          'Tambah Produk',
+                          style: GoogleFonts.lexend(
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
               ),
             ),
           ],
@@ -243,16 +333,17 @@ class _AddProductSheetState extends State<AddProductSheet> {
     );
   }
 
-  Widget _buildTextField({required String hint, TextEditingController? controller, TextInputType? keyboardType}) {
+  Widget _buildTextField({
+    required String hint,
+    TextEditingController? controller,
+    TextInputType? keyboardType,
+  }) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.lexend(
-          fontSize: 14.sp,
-          color: Colors.grey[400],
-        ),
+        hintStyle: GoogleFonts.lexend(fontSize: 14.sp, color: Colors.grey[400]),
         filled: true,
         fillColor: const Color(0xFFF5F5F5),
         border: OutlineInputBorder(

@@ -26,6 +26,15 @@ abstract class AuthRepository {
     required String newPassword,
   });
 
+  /// Find user by phone for fast password reset.
+  Future<UserModel> findUserByPhone(String noTelepon);
+
+  /// Reset password directly for a user ID.
+  Future<void> resetPasswordByUserId({
+    required String userId,
+    required String newPassword,
+  });
+
   /// Logout
   Future<void> logout();
 

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../models/stock_model.dart';
 import '../../../../providers/stock_provider.dart';
 import '../../../../providers/auth_provider.dart';
@@ -30,6 +31,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
   // Map untuk menyimpan quantity restock per stock item
   final Map<String, TextEditingController> _quantityControllers = {};
   final Map<String, TextEditingController> _notesControllers = {};
+  RealtimeChannel? _restockChannel;
 
   static const Color _primaryRed = Color(0xFFB71C1C);
 
@@ -43,6 +45,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
       }
     });
     _scrollController.addListener(_onScroll);
+    _listenForRestockChanges();
   }
 
   @override
@@ -50,6 +53,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _tabController.dispose();
+    _restockChannel?.unsubscribe();
     for (var controller in _quantityControllers.values) {
       controller.dispose();
     }
@@ -57,6 +61,24 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
       controller.dispose();
     }
     super.dispose();
+  }
+
+  void _listenForRestockChanges() {
+    final channelName = 'owner_restock_${identityHashCode(this)}';
+    _restockChannel =
+        Supabase.instance.client
+            .channel(channelName)
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'restock_log',
+              callback: (_) {
+                if (!mounted) return;
+                ref.invalidate(restockHistoryProvider);
+                ref.invalidate(allStockItemsProvider);
+              },
+            )
+            .subscribe();
   }
 
   void _onScroll() {
@@ -515,7 +537,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFEF5F5),
+      backgroundColor: const Color(0xFFFFF7F2),
       appBar: _buildAppBar(),
       body: TabBarView(
         controller: _tabController,
@@ -529,7 +551,6 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
   PreferredSizeWidget _buildAppBar() {
     return OwnerAppBar(
       title: 'Tambah Stok Bahan Baku',
-      unreadCount: 1,
       extraActions: const [],
       bottom: PreferredSize(
         preferredSize: Size.fromHeight(64.h),
@@ -717,17 +738,16 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
 
     return Container(
       margin: EdgeInsets.only(bottom: 12.h),
-      padding: EdgeInsets.all(14.w),
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(
-          color: quantity > 0 ? _primaryRed : Colors.grey[200]!,
-          width: quantity > 0 ? 2 : 1,
-        ),
+        border: Border.all(color: Colors.grey[200]!),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // Left Side: Name and Sisa
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -735,91 +755,113 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                 Text(
                   item.name,
                   style: GoogleFonts.lexend(
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF201A1A),
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E1E1E),
                   ),
                 ),
-                SizedBox(height: 4.h),
+                SizedBox(height: 6.h),
                 Text(
                   'Sisa: ${item.currentQuantity} ${item.unit.displayName}',
                   style: GoogleFonts.lexend(
-                    fontSize: 12.sp,
-                    color: const Color(0xFF534341),
+                    fontSize: 14.sp,
+                    color: const Color(0xFF1E1E1E),
                   ),
                 ),
               ],
             ),
           ),
 
-          // Counter with TextField
+          // Right Side: Counter and Delete
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Minus button
-              GestureDetector(
-                onTap: () => _decrement(item.id),
-                child: Container(
-                  padding: EdgeInsets.all(6.w),
-                  child: Icon(
-                    Icons.remove,
-                    size: 18.sp,
-                    color: quantity > 0 ? _primaryRed : Colors.grey,
-                  ),
-                ),
-              ),
-
-              // TextField for quantity
+              // Counter Box
               Container(
-                width: 50.w,
-                height: 32.h,
-                alignment: Alignment.center,
-                child: TextField(
-                  controller: controller,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.lexend(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: quantity > 0 ? _primaryRed : Colors.grey[600],
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  onChanged: (value) {
-                    setState(() {});
-                  },
+                height: 44.h,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8.r),
+                  border: Border.all(color: Colors.grey[200]!),
+                ),
+                child: Row(
+                  children: [
+                    // Minus Button
+                    GestureDetector(
+                      onTap: () => _decrement(item.id),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '-',
+                          style: GoogleFonts.lexend(
+                            fontSize: 18.sp,
+                            fontWeight: FontWeight.w500,
+                            color: _primaryRed,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Vertical Divider
+                    Container(width: 1, height: 44.h, color: Colors.grey[200]),
+
+                    // Quantity Value
+                    Container(
+                      width: 48.w,
+                      height: 44.h,
+                      color:
+                          quantity > 0
+                              ? const Color(0xFFFFF0F1)
+                              : Colors.transparent,
+                      alignment: Alignment.center,
+                      child: Text(
+                        controller.text.isEmpty ? '0' : controller.text,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.lexend(
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w700,
+                          color: _primaryRed,
+                        ),
+                      ),
+                    ),
+
+                    // Vertical Divider
+                    Container(width: 1, height: 44.h, color: Colors.grey[200]),
+
+                    // Plus Button
+                    GestureDetector(
+                      onTap: () => _increment(item.id),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '+',
+                          style: GoogleFonts.lexend(
+                            fontSize: 18.sp,
+                            fontWeight: FontWeight.w500,
+                            color: _primaryRed,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
-              // Plus button
-              GestureDetector(
-                onTap: () => _increment(item.id),
-                child: Container(
-                  padding: EdgeInsets.all(6.w),
-                  decoration: BoxDecoration(
-                    color: _primaryRed,
-                    borderRadius: BorderRadius.circular(4.r),
-                  ),
-                  child: Icon(Icons.add, size: 18.sp, color: Colors.white),
-                ),
-              ),
+              SizedBox(width: 14.w),
 
-              SizedBox(width: 8.w),
-
-              // Delete button
+              // Delete Button
               GestureDetector(
                 onTap: () {
                   controller.text = '0';
                   setState(() {});
                 },
-                child: Container(
-                  padding: EdgeInsets.all(6.w),
-                  child: Icon(
-                    Icons.delete_outline,
-                    size: 20.sp,
-                    color: Colors.grey[600],
-                  ),
+                child: Icon(
+                  Icons.delete_outline,
+                  color: Colors.black87,
+                  size: 24.sp,
                 ),
               ),
             ],

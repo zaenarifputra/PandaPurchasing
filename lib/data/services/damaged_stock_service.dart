@@ -64,7 +64,7 @@ class DamagedStockService {
     try {
       final response = await _supabaseService.client
           .from('stok_rusak')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users(username, nama_lengkap)')
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
@@ -79,7 +79,7 @@ class DamagedStockService {
     try {
       final response = await _supabaseService.client
           .from('stok_rusak')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users(username, nama_lengkap)')
           .eq('user_id', userId)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -95,7 +95,7 @@ class DamagedStockService {
     try {
       final response = await _supabaseService.client
           .from('stok_rusak')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users(username, nama_lengkap)')
           .eq('nama_bahan', namaBahan)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -112,7 +112,7 @@ class DamagedStockService {
     try {
       final response = await _supabaseService.client
           .from('stok_rusak')
-          .select('*, users!inner(username, nama_lengkap)')
+          .select('*, users(username, nama_lengkap)')
           .gte('created_at', startDate.toIso8601String())
           .lte('created_at', endDate.toIso8601String())
           .order('created_at', ascending: false);
@@ -128,7 +128,7 @@ class DamagedStockService {
       final response =
           await _supabaseService.client
               .from('stok_rusak')
-              .select('*, users!inner(username, nama_lengkap)')
+              .select('*, users(username, nama_lengkap)')
               .eq('id', damagedId)
               .maybeSingle();
       return response;

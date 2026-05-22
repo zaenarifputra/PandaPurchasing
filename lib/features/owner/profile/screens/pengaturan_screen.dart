@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/constants/storage_keys.dart';
 import '../../../../core/constants/route_constants.dart';
+import '../../../../data/services/notification_service.dart';
+import '../../../../data/services/storage_service.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../widgets/owner_app_bar.dart';
 
@@ -15,17 +19,80 @@ class PengaturanScreen extends ConsumerStatefulWidget {
 }
 
 class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
+  final _storageService = StorageService();
+  RealtimeChannel? _userChannel;
   bool _notifikasiPesanan = true;
-  final String _selectedLanguage = 'Indonesia';
 
   static const Color _primaryRed = Color(0xFFB71C1C);
   static const Color _textPrimary = Color(0xFF201A1A);
   static const Color _textSecondary = Color(0xFF534341);
 
   @override
+  void initState() {
+    super.initState();
+    _loadNotificationSetting();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _setupUserRealtime();
+    });
+  }
+
+  @override
+  void dispose() {
+    _userChannel?.unsubscribe();
+    super.dispose();
+  }
+
+  Future<void> _loadNotificationSetting() async {
+    final enabled =
+        await _storageService.getBool(StorageKeys.notificationsEnabled) ?? true;
+    if (!mounted) return;
+    setState(() => _notifikasiPesanan = enabled);
+  }
+
+  void _setupUserRealtime() {
+    final currentUser = ref.read(currentUserProvider);
+    if (currentUser == null) return;
+
+    _userChannel?.unsubscribe();
+    _userChannel = Supabase.instance.client
+        .channel('owner_profile_settings_user_${currentUser.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'users',
+          callback: (payload) {
+            final changedUserId = payload.newRecord['id']?.toString();
+            if (changedUserId == currentUser.id) {
+              ref.read(authProvider.notifier).refreshCurrentUser();
+            }
+          },
+        );
+    _userChannel?.subscribe();
+  }
+
+  Future<void> _saveSettings() async {
+    await _storageService.setBool(
+      StorageKeys.notificationsEnabled,
+      _notifikasiPesanan,
+    );
+
+    final currentUser = ref.read(currentUserProvider);
+    NotificationService().setEnabled(
+      _notifikasiPesanan,
+      role: currentUser?.role,
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Perubahan disimpan')));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final currentUser = ref.watch(currentUserProvider);
-    final email = currentUser?.email ?? 'Owner.aja@email.com';
+    final username = currentUser?.username ?? 'owner';
     final nama = currentUser?.namaLengkap ?? 'Owner';
     final role = currentUser?.isOwner == true ? 'Owner' : 'Pekerja';
     final branch = 'Dimsum Bakaran';
@@ -120,14 +187,14 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Email',
+                        'Username',
                         style: GoogleFonts.lexend(
                           fontSize: 14.sp,
                           color: _textSecondary,
                         ),
                       ),
                       Text(
-                        email,
+                        username,
                         style: GoogleFonts.lexend(
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w600,
@@ -183,9 +250,20 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                     iconBg: const Color(0xFFFFF0F1),
                     iconColor: _primaryRed,
                     title: 'Lupa Password',
-                    subtitle: 'Bantuan pemulihan akun',
+                    subtitle: 'Reset password pekerja',
                     onTap: () {
                       context.push(RouteConstants.lupaPasswordOwner);
+                    },
+                  ),
+                  Divider(height: 1, indent: 70.w, color: Colors.grey[100]),
+                  _buildSettingItem(
+                    icon: Icons.person_add_alt_1_rounded,
+                    iconBg: const Color(0xFFFFF0F1),
+                    iconColor: _primaryRed,
+                    title: 'Daftarkan Pekerja Baru',
+                    subtitle: 'Tambah anggota tim ke sistem',
+                    onTap: () {
+                      context.push(RouteConstants.register);
                     },
                   ),
                 ],
@@ -229,6 +307,7 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                       value: _notifikasiPesanan,
                       onChanged: (val) {
                         setState(() => _notifikasiPesanan = val);
+                        _saveSettings();
                       },
                       activeColor: Colors.white,
                       activeTrackColor: _primaryRed,
@@ -236,41 +315,25 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                       inactiveTrackColor: Colors.grey[300],
                     ),
                   ),
-                  Divider(height: 1, indent: 70.w, color: Colors.grey[100]),
-                  _buildSettingItem(
-                    icon: Icons.language_rounded,
-                    iconBg: Colors.grey[50]!,
-                    iconColor: _textSecondary,
-                    title: 'Bahasa',
-                    subtitle: _selectedLanguage,
-                    trailing: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: Colors.grey[400],
-                      size: 24.sp,
-                    ),
-                    onTap: () {
-                      // Show language picker if needed
-                    },
-                  ),
                 ],
               ),
             ),
 
             SizedBox(height: 32.h),
 
-            // Simpan Perubahan Button
+
+            // Keluar Sesi Button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Perubahan disimpan')),
-                  );
-                  context.pop();
+                onPressed: () async {
+                  await ref.read(authProvider.notifier).logout();
+                  if (!context.mounted) return;
+                  context.go(RouteConstants.login);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryRed,
-                  foregroundColor: Colors.white,
+                  backgroundColor: const Color(0xFFFFF0F1),
+                  foregroundColor: _primaryRed,
                   padding: EdgeInsets.symmetric(vertical: 16.h),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -278,30 +341,10 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                   ),
                 ),
                 child: Text(
-                  'Simpan Perubahan',
-                  style: GoogleFonts.lexend(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(height: 16.h),
-
-            // Keluar Sesi TextButton
-            Center(
-              child: TextButton(
-                onPressed: () {
-                  // Show logout confirm logic
-                  ref.read(authProvider.notifier).logout();
-                  context.go(RouteConstants.login);
-                },
-                child: Text(
                   'Keluar Sesi',
                   style: GoogleFonts.lexend(
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w700,
-                    color: _primaryRed,
                   ),
                 ),
               ),
@@ -345,13 +388,11 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
         padding: EdgeInsets.only(top: 4.h),
         child: Text(
           subtitle,
-          style: GoogleFonts.lexend(
-            fontSize: 12.sp,
-            color: _textSecondary,
-          ),
+          style: GoogleFonts.lexend(fontSize: 12.sp, color: _textSecondary),
         ),
       ),
-      trailing: trailing ??
+      trailing:
+          trailing ??
           Icon(
             Icons.chevron_right_rounded,
             color: Colors.grey[300],

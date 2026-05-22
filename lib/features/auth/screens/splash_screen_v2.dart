@@ -4,20 +4,22 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/responsive_constants.dart';
+import '../../../providers/app_startup_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/panda_avatar.dart';
 
 /// Splash Screen - Versi Sederhana
 ///
 /// Versi ini tidak menggunakan Riverpod provider.
 /// Hanya delay 3 detik dengan animasi loading bar lalu redirect ke login.
-class SplashScreenV2 extends StatefulWidget {
+class SplashScreenV2 extends ConsumerStatefulWidget {
   const SplashScreenV2({super.key});
 
   @override
-  State<SplashScreenV2> createState() => _SplashScreenV2State();
+  ConsumerState<SplashScreenV2> createState() => _SplashScreenV2State();
 }
 
-class _SplashScreenV2State extends State<SplashScreenV2>
+class _SplashScreenV2State extends ConsumerState<SplashScreenV2>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
@@ -40,8 +42,8 @@ class _SplashScreenV2State extends State<SplashScreenV2>
     // Start animation
     _controller.forward();
 
-    // Navigate after animation
-    _navigateToLogin();
+    // Start checking auth status
+    _handleStartup();
   }
 
   @override
@@ -50,13 +52,22 @@ class _SplashScreenV2State extends State<SplashScreenV2>
     super.dispose();
   }
 
-  Future<void> _navigateToLogin() async {
-    // Delay 2.8 detik agar splash terlihat dengan baik
-    await Future.delayed(const Duration(milliseconds: 2800));
+  Future<void> _handleStartup() async {
+    try {
+      // Tunggu proses check auth selesai (sudah termasuk delay 2 detik)
+      final route = await ref.read(appStartupProvider.future);
+      
+      // Tambahkan sedikit delay ekstra agar animasi loading bar terlihat selesai
+      await Future.delayed(const Duration(milliseconds: 800));
 
-    // Navigate ke login
-    if (mounted) {
-      context.go('/login');
+      if (mounted) {
+        context.go(route);
+      }
+    } catch (e) {
+      // Fallback ke login jika error
+      if (mounted) {
+        context.go('/login');
+      }
     }
   }
 

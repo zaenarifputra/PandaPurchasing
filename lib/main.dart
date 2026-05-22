@@ -7,6 +7,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
 import 'core/constants/api_constants.dart';
+import 'data/services/notification_service.dart';
 import 'navigation/app_router.dart';
 
 void main() async {
@@ -25,6 +26,9 @@ void main() async {
     url: ApiConstants.supabaseUrl,
     anonKey: ApiConstants.supabaseAnonKey,
   );
+
+  // Initialize notification service
+  await NotificationService().initialize();
 
   // Run app
   runApp(

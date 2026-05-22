@@ -162,6 +162,34 @@ class AuthRepositorySimple implements AuthRepository {
   }
 
   @override
+  Future<UserModel> findUserByPhone(String noTelepon) async {
+    final userData = await _supabaseService.getUserByPhone(noTelepon);
+    if (userData == null) throw Exception('Nomor HP tidak ditemukan');
+    return UserModel(
+      id: userData['id']?.toString() ?? '',
+      username: userData['username']?.toString() ?? '',
+      role: userData['role']?.toString() ?? 'pekerja',
+      namaLengkap: userData['nama_lengkap']?.toString() ?? '',
+      email: userData['email']?.toString(),
+      noTelepon: userData['no_telepon']?.toString(),
+      isActive: userData['is_active'] as bool? ?? true,
+      createdAt: _parseDateTime(userData['created_at']),
+      updatedAt: _parseDateTime(userData['updated_at']),
+    );
+  }
+
+  @override
+  Future<void> resetPasswordByUserId({
+    required String userId,
+    required String newPassword,
+  }) async {
+    await _supabaseService.resetPasswordByUserId(
+      userId: userId,
+      newPassword: newPassword,
+    );
+  }
+
+  @override
   Future<void> logout() async {
     try {
       // Clear session

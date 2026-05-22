@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/app_dimensions.dart';
@@ -14,36 +15,38 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   bool _isLoading = false;
   bool _emailSent = false;
 
+  /// Domain email internal untuk Supabase Auth
+  static const String _emailDomain = 'pandapurchasing.com';
+
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     super.dispose();
   }
 
-  void _handleSendResetEmail() async {
-    final email = _emailController.text.trim();
+  Future<void> _handleSendResetEmail() async {
+    final username = _usernameController.text.trim();
 
-    // Validasi email
-    if (email.isEmpty) {
+    // Validasi username
+    if (username.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mohon masukkan email'),
+          content: Text('Mohon masukkan username'),
           backgroundColor: AppColors.primary,
         ),
       );
       return;
     }
 
-    // Validasi format email
-    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-    if (!emailRegex.hasMatch(email)) {
+    // Validasi format (username saja, bukan email)
+    if (username.contains('@') || username.contains(' ')) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Format email tidak valid'),
+          content: Text('Masukkan username, bukan email'),
           backgroundColor: AppColors.primary,
         ),
       );
@@ -54,20 +57,38 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _isLoading = true;
     });
 
-    // TODO: Implement actual email sending logic
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      // Generate email internal dari username
+      final email = '$username@$_emailDomain';
 
-    setState(() {
-      _isLoading = false;
-      _emailSent = true;
-    });
+      // Panggil Supabase resetPasswordForEmail
+      await Supabase.instance.client.auth.resetPasswordForEmail(email);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Link reset password telah dikirim ke email Anda'),
-        backgroundColor: Colors.green,
-      ),
-    );
+      setState(() {
+        _isLoading = false;
+        _emailSent = true;
+      });
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Link reset password telah diproses'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengirim reset: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -124,30 +145,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
                 // Description
                 Text(
-                  'Masukkan email Anda dan kami akan mengirimkan link untuk reset password',
+                  'Masukkan username Anda untuk mereset password akun Anda.',
                   style: AppTextStyles.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
 
                 const SizedBox(height: AppDimensions.spacing32),
 
-                // Email Field
+                // Username Field
                 CustomTextField(
-                  controller: _emailController,
-                  label: 'Email',
-                  placeholder: 'Masukkan email Anda',
-                  keyboardType: TextInputType.emailAddress,
+                  controller: _usernameController,
+                  label: 'Username',
+                  placeholder: 'Masukkan username Anda',
                   prefixIconPath: null,
-                  suffixIcon: const Icon(
-                    Icons.email_outlined,
-                    color: AppColors.textTertiary,
-                    size: 20,
-                  ),
+                  prefixIcon: Icons.person_outline,
                 ),
 
                 const SizedBox(height: AppDimensions.spacing32),
 
-                // Send Email Button
+                // Send Reset Button
                 PrimaryButton(
                   text: 'Kirim Link Reset',
                   onPressed: _handleSendResetEmail,
@@ -177,7 +193,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         const SizedBox(width: AppDimensions.spacing12),
                         Expanded(
                           child: Text(
-                            'Email telah dikirim! Silakan cek inbox Anda',
+                            'Permintaan reset password telah diproses. Silakan hubungi admin jika diperlukan.',
                             style: AppTextStyles.bodyMedium.copyWith(
                               color: Colors.green.shade800,
                             ),

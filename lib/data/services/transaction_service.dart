@@ -40,14 +40,15 @@ class TransactionService {
       if (response is Map<String, dynamic>) {
         return response;
       }
-      
+
       // Jika response bukan Map, wrap dalam Map
       return {'status': 'success', 'data': response};
     } catch (e) {
       // Parse error message dari PostgreSQL/RPC
       final errorMessage = e.toString();
-      
-      if (errorMessage.contains('Stok') && errorMessage.contains('tidak mencukupi')) {
+
+      if (errorMessage.contains('Stok') &&
+          errorMessage.contains('tidak mencukupi')) {
         // Extract stock error detail
         rethrow;
       }
@@ -60,7 +61,7 @@ class TransactionService {
       if (errorMessage.contains('Mix harus terdiri')) {
         throw Exception('Mix harus terdiri dari tepat 4 bahan berbeda');
       }
-      
+
       rethrow;
     }
   }
@@ -138,7 +139,9 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
+          .select(
+            '*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))',
+          )
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
@@ -188,7 +191,9 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
+          .select(
+            '*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))',
+          )
           .eq('user_id', userId)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -204,7 +209,9 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
+          .select(
+            '*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))',
+          )
           .eq('status', status)
           .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
@@ -221,7 +228,9 @@ class TransactionService {
     try {
       final response = await _supabaseService.client
           .from('transaksi')
-          .select('*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))')
+          .select(
+            '*, users!inner(username, nama_lengkap), detail_transaksi(*, produk(*))',
+          )
           .gte('created_at', startDate.toIso8601String())
           .lte('created_at', endDate.toIso8601String())
           .order('created_at', ascending: false);
@@ -282,7 +291,7 @@ class TransactionService {
 
       int total = 0;
       for (final item in response) {
-        total += item['total_harga'] as int;
+        total += (item['total_harga'] as num?)?.toInt() ?? 0;
       }
       return total;
     } catch (e) {

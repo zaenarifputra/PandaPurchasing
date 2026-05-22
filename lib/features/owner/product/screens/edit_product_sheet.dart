@@ -1,23 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/utils/dialog_utils.dart';
+import '../../../../data/services/app_notification_service.dart';
 import '../../../../models/product_model.dart';
+import '../../../../providers/product_provider.dart';
+import '../../../../providers/repository_providers.dart';
 
 // TODO: Refactor to use Product model instead of ProductVariant
-class EditProductSheet extends StatefulWidget {
+class EditProductSheet extends ConsumerStatefulWidget {
   final Product product; // Changed from ProductVariant
 
   const EditProductSheet({super.key, required this.product});
 
   @override
-  State<EditProductSheet> createState() => _EditProductSheetState();
+  ConsumerState<EditProductSheet> createState() => _EditProductSheetState();
 }
 
-class _EditProductSheetState extends State<EditProductSheet> {
+class _EditProductSheetState extends ConsumerState<EditProductSheet> {
   late TextEditingController _nameController;
   late TextEditingController _descController;
   late TextEditingController _priceController;
+  bool _isSubmitting = false;
+  bool _isDeleting = false;
 
   @override
   void initState() {
@@ -35,6 +41,96 @@ class _EditProductSheetState extends State<EditProductSheet> {
     _descController.dispose();
     _priceController.dispose();
     super.dispose();
+  }
+
+  int _parsePrice() {
+    final digits = _priceController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
+  }
+
+  Future<void> _save() async {
+    final name = _nameController.text.trim();
+    final description = _descController.text.trim();
+    final price = _parsePrice();
+
+    if (name.isEmpty || description.isEmpty || price <= 0) {
+      AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Kolom Belum Lengkap',
+        message: 'Nama produk, jumlah/varian, dan harga harus diisi.',
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final repository = ref.read(productRepositoryProvider);
+      final updated = await repository.updateProduct(
+        widget.product.copyWith(
+          name: name,
+          description: description,
+          price: price,
+        ),
+      );
+
+      await AppNotificationService().createNotification(
+        type: 'produk',
+        title: 'Produk Diperbarui',
+        message: '${updated.name} berhasil diperbarui.',
+        sourceTable: 'produk',
+        sourceId: updated.id,
+      );
+
+      ref.invalidate(productsProvider);
+      ref.invalidate(productsByCategoryProvider);
+
+      if (mounted) {
+        Navigator.pop(context, 'Produk berhasil diperbarui.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Gagal Menyimpan',
+          message: e.toString(),
+        );
+      }
+    }
+  }
+
+  Future<void> _delete() async {
+    setState(() => _isDeleting = true);
+    try {
+      final repository = ref.read(productRepositoryProvider);
+      await repository.deleteProduct(widget.product.id);
+      await AppNotificationService().createNotification(
+        type: 'produk',
+        title: 'Produk Dihapus',
+        message: '${widget.product.name} berhasil dihapus dari daftar produk.',
+        sourceTable: 'produk',
+        sourceId: widget.product.id,
+      );
+
+      ref.invalidate(productsProvider);
+      ref.invalidate(productsByCategoryProvider);
+
+      if (mounted) {
+        Navigator.pop(context, 'Produk berhasil dihapus.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isDeleting = false);
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Gagal Menghapus',
+          message: e.toString(),
+        );
+      }
+    }
   }
 
   @override
@@ -104,27 +200,7 @@ class _EditProductSheetState extends State<EditProductSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  if (_nameController.text.trim().isEmpty ||
-                      _descController.text.trim().isEmpty ||
-                      _priceController.text.trim().isEmpty) {
-                    AppDialogs.showStatusDialog(
-                      context,
-                      isSuccess: false,
-                      title: 'Kolom Belum Lengkap',
-                      message: 'Semua kolom harus diisi terlebih dahulu.',
-                    );
-                    return;
-                  }
-
-                  Navigator.pop(context);
-                  AppDialogs.showStatusDialog(
-                    context,
-                    isSuccess: true,
-                    title: 'Berhasil',
-                    message: 'Produk berhasil diperbarui.',
-                  );
-                },
+                onPressed: _isSubmitting || _isDeleting ? null : _save,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFB71C1C),
                   padding: EdgeInsets.symmetric(vertical: 16.h),
@@ -132,14 +208,24 @@ class _EditProductSheetState extends State<EditProductSheet> {
                     borderRadius: BorderRadius.circular(12.r),
                   ),
                 ),
-                child: Text(
-                  'Simpan Perubahan',
-                  style: GoogleFonts.lexend(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
+                child:
+                    _isSubmitting
+                        ? SizedBox(
+                          width: 20.w,
+                          height: 20.w,
+                          child: const CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                        : Text(
+                          'Simpan Perubahan',
+                          style: GoogleFonts.lexend(
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
               ),
             ),
             SizedBox(height: 12.h),
@@ -148,15 +234,7 @@ class _EditProductSheetState extends State<EditProductSheet> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  AppDialogs.showStatusDialog(
-                    context,
-                    isSuccess: true,
-                    title: 'Dihapus',
-                    message: 'Produk berhasil dihapus.',
-                  );
-                },
+                onPressed: _isSubmitting || _isDeleting ? null : _delete,
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.symmetric(vertical: 16.h),
                   side: const BorderSide(color: Color(0xFFB71C1C)),
@@ -164,14 +242,24 @@ class _EditProductSheetState extends State<EditProductSheet> {
                     borderRadius: BorderRadius.circular(12.r),
                   ),
                 ),
-                child: Text(
-                  'Hapus Produk',
-                  style: GoogleFonts.lexend(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFFB71C1C),
-                  ),
-                ),
+                child:
+                    _isDeleting
+                        ? SizedBox(
+                          width: 20.w,
+                          height: 20.w,
+                          child: const CircularProgressIndicator(
+                            color: Color(0xFFB71C1C),
+                            strokeWidth: 2,
+                          ),
+                        )
+                        : Text(
+                          'Hapus Produk',
+                          style: GoogleFonts.lexend(
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFB71C1C),
+                          ),
+                        ),
               ),
             ),
           ],

@@ -4,6 +4,7 @@ import '../models/user_model.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/auth_repository_impl.dart';
 import '../data/repositories/auth_repository_simple.dart';
+import '../data/services/notification_service.dart';
 import 'service_providers.dart';
 
 // ==================== MODE SELECTION ====================
@@ -46,6 +47,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       // Set authenticated state dengan user data
       state = AuthState.authenticated(user);
+
+      // Start listening to notifications based on role
+      NotificationService().listenToTransaksi(user.role);
     } catch (e) {
       // Set error state jika gagal
       state = AuthState.error(e.toString());
@@ -111,11 +115,32 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void> resetPasswordByUserId({
+    required String userId,
+    required String newPassword,
+  }) async {
+    state = const AuthState.loading();
+
+    try {
+      await _authRepository.resetPasswordByUserId(
+        userId: userId,
+        newPassword: newPassword,
+      );
+
+      state = const AuthState.initial();
+    } catch (e) {
+      state = AuthState.error(e.toString());
+    }
+  }
+
   /// Logout
   Future<void> logout() async {
     try {
       await _authRepository.logout();
       state = const AuthState.unauthenticated();
+
+      // Stop listening to notifications
+      NotificationService().stopListening();
     } catch (e) {
       // Tetap set unauthenticated meskipun error
       state = const AuthState.unauthenticated();
@@ -134,6 +159,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
         if (user != null) {
           state = AuthState.authenticated(user);
+          NotificationService().listenToTransaksi(user.role);
         } else {
           state = const AuthState.unauthenticated();
         }
@@ -150,6 +176,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
   void clearError() {
     if (state is AuthStateError) {
       state = const AuthState.initial();
+    }
+  }
+
+  /// Refresh current user profile from Supabase/public.users.
+  Future<void> refreshCurrentUser() async {
+    final user = await _authRepository.getCurrentUser();
+    if (user != null) {
+      state = AuthState.authenticated(user);
     }
   }
 }
