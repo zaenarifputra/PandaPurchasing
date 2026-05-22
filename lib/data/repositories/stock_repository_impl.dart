@@ -56,7 +56,7 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<List<StockItem>> getCriticalStockItems() async {
     try {
-      final response = await _stockService.getLowStockItems(threshold: 5);
+      final response = await _stockService.getLowStockItems(threshold: 20);
       return response.map((json) => _mapToStockItem(json)).toList();
     } catch (e) {
       throw Exception('Gagal mengambil stok kritis: ${e.toString()}');
@@ -212,7 +212,7 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<List<StockItem>> getLowStockItems() async {
     try {
-      final response = await _stockService.getLowStockItems(threshold: 10);
+      final response = await _stockService.getLowStockItems(threshold: 20);
       return response.map((json) => _mapToStockItem(json)).toList();
     } catch (e) {
       throw Exception('Gagal mengambil stok menipis: ${e.toString()}');
@@ -228,7 +228,7 @@ class StockRepositoryImpl implements StockRepository {
       id: json['id'].toString(),
       name: _formatBahanName(namaBahan),
       currentQuantity: jumlah,
-      minThreshold: 5,
+      minThreshold: 20,
       maxThreshold: 50,
       unit: StockUnit.pack,
       category: 'Bahan Baku',

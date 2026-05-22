@@ -9,3 +9,7 @@ final showSettingsProvider = StateProvider<bool>((ref) => false);
 
 /// Provider untuk memastikan notifikasi selamat datang hanya muncul sekali per sesi login.
 final hasShownWelcomeProvider = StateProvider<bool>((ref) => false);
+
+/// Provider untuk mengontrol index tab aktif pada shell pekerja.
+/// 0 = Dashboard, 1 = Transaksi, 2 = Riwayat, 3 = Produk
+final pekerjaShellIndexProvider = StateProvider<int>((ref) => 0);

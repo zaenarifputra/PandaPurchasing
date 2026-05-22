@@ -1,48 +1,75 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../data/services/app_notification_service.dart';
 import '../models/notification_model.dart';
 
-/// Dummy data notifikasi pekerja sesuai Figma
-final _dummyNotifications = <PekerjaNotification>[
-  const PekerjaNotification(
-    id: 'n1',
-    title: 'Segera restock ayam',
-    description:
-        'Stok bahan baku ayam fillet kritis. Sisa 2kg di chiller utama.',
-    timeAgo: '2m ago',
-    type: NotificationType.restock,
-    actionLabel: 'Pesan Sekarang',
-    actionStyle: ActionStyle.solidRed,
-  ),
-  const PekerjaNotification(
-    id: 'n2',
-    title: 'Pesanan baru masuk',
-    description: 'Order #8892 - 4x Paket Ayam Geprek, 2x Es Teh Manis.',
-    timeAgo: '15m ago',
-    type: NotificationType.order,
-    actionLabel: 'Lihat Detail',
-    actionStyle: ActionStyle.outlineRed,
-  ),
-  const PekerjaNotification(
-    id: 'n3',
-    title: 'Shift selesai',
-    description:
-        'Waktu kerja Anda hari ini telah berakhir. Jangan lupa checkout.',
-    timeAgo: '1h ago',
-    type: NotificationType.shift,
-    actionLabel: 'Checkout',
-    actionStyle: ActionStyle.solidDark,
-  ),
-  const PekerjaNotification(
-    id: 'n4',
-    title: 'Jadwal Kebersihan',
-    description: 'Pengecekan area dapur dan area cuci piring berkala.',
-    timeAgo: '3h ago',
-    type: NotificationType.schedule,
-  ),
-];
-
-/// Provider: semua notifikasi pekerja
+/// Provider: semua notifikasi pekerja — diambil dari database (app_notifications).
 final pekerjaNotificationsProvider =
-    Provider<List<PekerjaNotification>>((ref) {
-  return _dummyNotifications;
+    FutureProvider<List<PekerjaNotification>>((ref) async {
+  final rows = await AppNotificationService().getNotifications();
+
+  return rows.map((row) {
+    final type = _mapType(row['type']?.toString());
+    final createdAt =
+        DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+            DateTime.now();
+
+    return PekerjaNotification(
+      id: row['id'].toString(),
+      title: row['title']?.toString() ?? 'Notifikasi',
+      description: row['message']?.toString() ?? '',
+      timeAgo: _formatTimeAgo(createdAt),
+      type: type,
+      actionLabel: _actionLabelForType(type),
+      actionStyle: _actionStyleForType(type),
+    );
+  }).toList();
 });
+
+NotificationType _mapType(String? type) {
+  switch (type) {
+    case 'stok_kritis':
+    case 'restock':
+      return NotificationType.restock;
+    case 'transaksi':
+      return NotificationType.order;
+    case 'produk':
+      return NotificationType.schedule;
+    default:
+      return NotificationType.shift;
+  }
+}
+
+String? _actionLabelForType(NotificationType type) {
+  switch (type) {
+    case NotificationType.restock:
+      return 'Lihat Stok';
+    case NotificationType.order:
+      return 'Lihat Detail';
+    case NotificationType.shift:
+      return null;
+    case NotificationType.schedule:
+      return null;
+  }
+}
+
+ActionStyle? _actionStyleForType(NotificationType type) {
+  switch (type) {
+    case NotificationType.restock:
+      return ActionStyle.solidRed;
+    case NotificationType.order:
+      return ActionStyle.outlineRed;
+    case NotificationType.shift:
+      return null;
+    case NotificationType.schedule:
+      return null;
+  }
+}
+
+String _formatTimeAgo(DateTime dt) {
+  final diff = DateTime.now().difference(dt);
+  if (diff.inMinutes < 1) return 'Baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  if (diff.inDays == 1) return 'Kemarin';
+  return '${diff.inDays}d ago';
+}

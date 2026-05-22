@@ -3,6 +3,8 @@
 -- ============================================================
 
 -- FUNCTION: buat_transaksi (Req 4, 6)
+-- Optimized: uses set-based operations & bulk inserts via CTEs
+-- to handle large transactions (>10 items) without PG lock/timeout.
 CREATE OR REPLACE FUNCTION public.buat_transaksi(
     p_user_id UUID,
     p_items JSONB
@@ -19,6 +21,7 @@ BEGIN
         RAISE EXCEPTION 'User tidak valid atau tidak aktif';
     END IF;
 
+    -- Phase 1: Validate all products & accumulate stock deductions in one pass
     FOR v_item IN SELECT * FROM jsonb_array_elements(p_items)
     LOOP
         SELECT * INTO v_produk FROM public.produk
@@ -46,7 +49,7 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Validate & lock stock
+    -- Phase 2: Validate & lock stock (single pass over aggregated deductions)
     FOR v_bahan IN SELECT jsonb_object_keys(v_pengurangan)
     LOOP
         DECLARE v_stok_tersedia INTEGER; v_stok_dibutuhkan INTEGER;
@@ -59,36 +62,46 @@ BEGIN
         END;
     END LOOP;
 
-    -- Deduct stock
-    FOR v_bahan IN SELECT jsonb_object_keys(v_pengurangan)
-    LOOP
-        UPDATE public.stok_bahan SET jumlah = jumlah - (v_pengurangan->>v_bahan)::INTEGER, updated_at = now() WHERE nama_bahan = v_bahan;
-    END LOOP;
+    -- Phase 3: Bulk deduct stock
+    UPDATE public.stok_bahan AS s
+    SET jumlah = s.jumlah - (v_pengurangan->>s.nama_bahan)::INTEGER,
+        updated_at = now()
+    WHERE s.nama_bahan IN (SELECT jsonb_object_keys(v_pengurangan));
 
-    -- Insert transaksi
+    -- Phase 4: Insert transaksi header
     INSERT INTO public.transaksi (user_id, total_harga, status)
     VALUES (p_user_id, v_total_harga, 'aktif')
     RETURNING id INTO v_transaksi_id;
 
-    -- Insert detail
-    FOR v_item IN SELECT * FROM jsonb_array_elements(p_items)
-    LOOP
-        DECLARE v_detail_id INTEGER;
-        BEGIN
-            SELECT * INTO v_produk FROM public.produk WHERE id = (v_item->>'produk_id')::INTEGER;
-            INSERT INTO public.detail_transaksi (transaksi_id, produk_id, qty, harga_satuan, subtotal)
-            VALUES (v_transaksi_id, (v_item->>'produk_id')::INTEGER, (v_item->>'qty')::INTEGER,
-                    v_produk.harga, v_produk.harga * (v_item->>'qty')::INTEGER)
-            RETURNING id INTO v_detail_id;
-
-            IF v_produk.varian = 'mix' THEN
-                FOR v_bahan IN SELECT jsonb_array_elements_text(v_item->'mix_items')
-                LOOP
-                    INSERT INTO public.detail_mix (detail_transaksi_id, nama_bahan) VALUES (v_detail_id, v_bahan);
-                END LOOP;
-            END IF;
-        END;
-    END LOOP;
+    -- Phase 5: Bulk insert detail_transaksi + detail_mix via CTE
+    WITH items_expanded AS (
+        SELECT
+            (item->>'produk_id')::INTEGER AS produk_id,
+            (item->>'qty')::INTEGER AS qty,
+            item->'mix_items' AS mix_items,
+            p.harga,
+            p.varian
+        FROM jsonb_array_elements(p_items) AS item
+        JOIN public.produk p ON p.id = (item->>'produk_id')::INTEGER
+    ),
+    inserted_details AS (
+        INSERT INTO public.detail_transaksi (transaksi_id, produk_id, qty, harga_satuan, subtotal)
+        SELECT
+            v_transaksi_id,
+            ie.produk_id,
+            ie.qty,
+            ie.harga,
+            ie.harga * ie.qty
+        FROM items_expanded ie
+        RETURNING id, produk_id
+    )
+    INSERT INTO public.detail_mix (detail_transaksi_id, nama_bahan)
+    SELECT
+        id_detail.id,
+        bahan.value
+    FROM inserted_details id_detail
+    JOIN items_expanded ie ON ie.produk_id = id_detail.produk_id AND ie.varian = 'mix'
+    CROSS JOIN LATERAL jsonb_array_elements_text(ie.mix_items) AS bahan(value);
 
     RETURN jsonb_build_object('transaksi_id', v_transaksi_id, 'total_harga', v_total_harga, 'status', 'success');
 END;

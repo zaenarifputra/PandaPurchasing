@@ -630,6 +630,23 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
         }
         setState(() => _readIds.add(notif.id));
         _persistReadIds();
+
+        // Navigate to the relevant screen based on notification type
+        switch (notif.type) {
+          case _NotifType.stokKritis:
+          case _NotifType.restock:
+            context.push('/dashboard/owner/restock');
+            break;
+          case _NotifType.transaksi:
+            context.push('/dashboard/owner/transaction');
+            break;
+          case _NotifType.stokRusak:
+            context.push('/dashboard/owner/stok-rusak');
+            break;
+          case _NotifType.produk:
+            context.push('/dashboard/owner/manajemen-produk');
+            break;
+        }
       },
       onLongPress: () {
         setState(() {

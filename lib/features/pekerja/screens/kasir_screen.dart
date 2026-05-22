@@ -28,10 +28,10 @@ class KasirScreen extends ConsumerWidget {
   static const _mixBahanOptions = [
     'Ayam Original',
     'Ayam Udang',
-    'Ayam Jamur',
-    'Sapi Lada Hitam',
-    'Telur Puyuh',
-    'Kepiting Merah',
+    'Smokebeef',
+    'Keju',
+    'Nori',
+    'Lumpia',
   ];
 
   @override
@@ -416,7 +416,11 @@ class KasirScreen extends ConsumerWidget {
           errorMsg = errorMsg.split('Gagal membuat transaksi:').last.trim();
         }
         if (errorMsg.contains('Stok') && errorMsg.contains('tidak mencukupi')) {
-          // Keep stock error as-is (already user-friendly)
+          // Extract just the meaningful part if it's wrapped in PostgrestException
+          final match = RegExp(r'message: (.*?), code:').firstMatch(errorMsg);
+          if (match != null) {
+            errorMsg = match.group(1)!;
+          }
         } else if (errorMsg.contains('Mix harus terdiri')) {
           errorMsg = 'Mix harus terdiri dari tepat 4 bahan berbeda';
         } else if (errorMsg.contains('tidak terautentikasi')) {
