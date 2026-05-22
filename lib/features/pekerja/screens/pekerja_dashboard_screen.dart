@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/route_constants.dart';
@@ -27,6 +28,7 @@ class _PekerjaDashboardScreenState
     extends ConsumerState<PekerjaDashboardScreen> {
 
   DateTime _lastUpdated = DateTime.now();
+  RealtimeChannel? _dashboardChannel;
 
   @override
   void initState() {
@@ -35,6 +37,50 @@ class _PekerjaDashboardScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showWelcomeNotification();
     });
+
+    // Listen to realtime changes for auto-refresh
+    _dashboardChannel = Supabase.instance.client
+        .channel('public:pekerja_dashboard')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'stok_bahan',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allStockItemsProvider);
+              setState(() => _lastUpdated = DateTime.now());
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'restock_log',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allStockItemsProvider);
+              setState(() => _lastUpdated = DateTime.now());
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'transaksi',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(allStockItemsProvider);
+              setState(() => _lastUpdated = DateTime.now());
+            }
+          },
+        );
+    _dashboardChannel?.subscribe();
+  }
+
+  @override
+  void dispose() {
+    _dashboardChannel?.unsubscribe();
+    super.dispose();
   }
 
   void _showWelcomeNotification() {
