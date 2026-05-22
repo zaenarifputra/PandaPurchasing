@@ -165,6 +165,16 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   String _formatProductName(String tipe, String varian) {
+    if (varian == 'mix') {
+      switch (tipe) {
+        case 'kukus_kecil':
+          return 'Mix Kukus Kecil';
+        case 'kukus_besar':
+          return 'Mix Kukus Besar';
+        case 'mentai':
+          return 'Mix Mentai';
+      }
+    }
     return _formatVarianName(varian);
   }
 

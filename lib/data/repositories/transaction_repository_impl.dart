@@ -100,7 +100,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
             };
             // Untuk mix products, tambahkan mix_items
             if (item.selectedBahan.isNotEmpty) {
-              map['mix_items'] = item.selectedBahan;
+              map['mix_items'] = item.selectedBahan.map((b) => _parseBahanName(b)).toList();
             }
             return map;
           }).toList();
@@ -371,6 +371,25 @@ class TransactionRepositoryImpl implements TransactionRepository {
         return 'Lumpia';
       default:
         return namaBahan;
+    }
+  }
+
+  String _parseBahanName(String label) {
+    switch (label) {
+      case 'Ayam Original':
+        return 'ayam_ori';
+      case 'Ayam Udang':
+        return 'ayam_udang';
+      case 'Smokebeef':
+        return 'smokebeef';
+      case 'Keju':
+        return 'keju';
+      case 'Nori':
+        return 'nori';
+      case 'Lumpia':
+        return 'lumpia';
+      default:
+        return label;
     }
   }
 

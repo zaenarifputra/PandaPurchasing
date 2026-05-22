@@ -124,8 +124,8 @@ class _PekerjaDashboardScreenState
               };
             }).toList();
 
-            // Items kritis untuk banner
-            final kritisItems = mappedItems.where((item) => item['status'] == 'kritis').toList();
+            // Items kritis/menipis untuk alert card
+            final lowStockItems = mappedItems.where((item) => item['status'] == 'kritis' || item['status'] == 'menipis').toList();
             // Items grid (semua items)
             final gridItems = mappedItems;
 
@@ -147,11 +147,9 @@ class _PekerjaDashboardScreenState
 
                   const SizedBox(height: 16),
 
-                  // === Alert Banner (Kritis Items) ===
-                  if (kritisItems.isNotEmpty) ...[
-                    ...kritisItems
-                        .map((item) => _buildAlertBanner(item))
-                        .toList(),
+                  // === Consolidated Stock Alert Card ===
+                  if (lowStockItems.isNotEmpty) ...[
+                    _buildStockAlertCard(lowStockItems),
                     const SizedBox(height: 16),
                   ],
 
@@ -180,7 +178,7 @@ class _PekerjaDashboardScreenState
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        childAspectRatio: 1.05,
+                        childAspectRatio: 1.55,
                       ),
                       itemCount: gridItems.length,
                       itemBuilder: (context, index) {
@@ -356,66 +354,107 @@ class _PekerjaDashboardScreenState
     );
   }
 
-  // ─── Alert Banner (Figma style) ─────────────────────────────────
-  Widget _buildAlertBanner(Map<String, dynamic> item) {
+  // ─── Consolidated Stock Alert Card (Figma redesign) ──────────────
+  Widget _buildStockAlertCard(List<Map<String, dynamic>> items) {
+    // Pick icons for variety
+    final icons = [
+      Icons.inventory_2_rounded,
+      Icons.restaurant_rounded,
+      Icons.local_fire_department_rounded,
+      Icons.egg_rounded,
+      Icons.water_drop_rounded,
+      Icons.fastfood_rounded,
+    ];
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF0F0),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFFFCDD2),
-          width: 1.5,
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF1E3E3)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Warning icon
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: Color(0xFFEF4444),
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          // Name & subtitle
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item['name'] as String,
-                  style: AppTextStyles.labelSemiBold.copyWith(
-                    fontSize: 14,
-                    color: const Color(0xFFEF4444),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'Stok Kritis! Segera restock.',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontSize: 12,
-                    color: const Color(0xFFEF4444),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Quantity
+          // Title
           Text(
-            '${item['current']}',
+            'Stok Menipis',
             style: AppTextStyles.heading1.copyWith(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFFEF4444),
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF8B1A1A),
             ),
           ),
-          const SizedBox(width: 4),
-          Text(
-            item['unit'] as String,
-            style: AppTextStyles.bodyMedium.copyWith(
-              fontSize: 12,
-              color: const Color(0xFFEF4444),
-            ),
+          const SizedBox(height: 8),
+          // Warning icon + subtitle
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD4D4),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.warning_rounded,
+                  color: Color(0xFF8B1A1A),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Tindakan restock segera diperlukan.',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontSize: 15,
+                    color: const Color(0xFF8B1A1A),
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Pill badges wrapped
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: items.asMap().entries.map((entry) {
+              final index = entry.key;
+              final item = entry.value;
+              final icon = icons[index % icons.length];
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF8B1A1A),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: Colors.white, size: 16),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${item['name']} (${item['current']} ${item['unit']})',
+                      style: AppTextStyles.labelSemiBold.copyWith(
+                        fontSize: 13,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
@@ -439,8 +478,8 @@ class _PekerjaDashboardScreenState
     String badgeLabel = 'Aman';
 
     if (isKritis) {
-      bgColor = const Color(0xFFFFF0F0);
-      borderColor = const Color(0xFFFFCDD2);
+      bgColor = Colors.white;
+      borderColor = const Color(0xFFF1E3E3);
       iconBg = const Color(0xFFFFE0E0);
       iconColor = const Color(0xFFEF4444);
       quantityColor = const Color(0xFFEF4444);

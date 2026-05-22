@@ -22,9 +22,21 @@ final filteredProductsByCategoryProvider =
       return filteredProducts.when(
         data: (products) {
           final map = <String, List<Product>>{};
-          for (final product in products) {
+          
+          // Separate mix products and non-mix products
+          final mixProducts = products.where((p) => p.isMix).toList();
+          final nonMixProducts = products.where((p) => !p.isMix).toList();
+          
+          // Place Dimsum Mix at the very top
+          if (mixProducts.isNotEmpty) {
+            map['Dimsum Mix'] = mixProducts;
+          }
+          
+          // Group the rest by categoryName
+          for (final product in nonMixProducts) {
             map.putIfAbsent(product.categoryName, () => []).add(product);
           }
+          
           return AsyncValue.data(map);
         },
         loading: () => const AsyncValue.loading(),

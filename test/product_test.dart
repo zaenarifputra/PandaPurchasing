@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pandapurchasing/models/product_model.dart';
+import 'package:pandapurchasing/features/pekerja/providers/product_provider.dart';
+import 'package:pandapurchasing/providers/product_provider.dart' as global;
 
 void main() {
   group('Product & ProductCategory Tests', () {
@@ -70,6 +73,36 @@ void main() {
 
       expect(category.products.length, 1);
       expect(category.products[0].name, 'Dimsum Ori');
+    });
+
+    test('filteredProductsByCategoryProvider groups mix products under Dimsum Mix at the top', () {
+      final container = ProviderContainer(
+        overrides: [
+          global.filteredProductsProvider.overrideWith((ref) => [
+            const Product(id: '1', name: 'Product A', categoryId: 'cat-a', categoryName: 'Dimsum A', description: '', price: 10000, isMix: false),
+            const Product(id: '2', name: 'Product B', categoryId: 'cat-b', categoryName: 'Dimsum B', description: '', price: 12000, isMix: true),
+            const Product(id: '3', name: 'Product C', categoryId: 'cat-a', categoryName: 'Dimsum A', description: '', price: 11000, isMix: false),
+          ]),
+        ],
+      );
+
+      final result = container.read(filteredProductsByCategoryProvider);
+
+      expect(result.hasValue, true);
+      final map = result.value!;
+
+      // 'Dimsum Mix' must be the first key in the map
+      expect(map.keys.first, 'Dimsum Mix');
+      expect(map['Dimsum Mix']!.length, 1);
+      expect(map['Dimsum Mix']![0].id, '2');
+
+      // Other categories are grouped correctly
+      expect(map['Dimsum A']!.length, 2);
+      expect(map['Dimsum A']![0].id, '1');
+      expect(map['Dimsum A']![1].id, '3');
+
+      // Mix product should not be in other categories
+      expect(map.containsKey('Dimsum B'), false);
     });
   });
 }

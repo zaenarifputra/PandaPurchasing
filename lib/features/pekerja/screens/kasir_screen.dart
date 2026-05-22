@@ -28,10 +28,10 @@ class KasirScreen extends ConsumerWidget {
   static const _mixBahanOptions = [
     'Ayam Original',
     'Ayam Udang',
-    'Ayam Jamur',
-    'Sapi Lada Hitam',
-    'Telur Puyuh',
-    'Kepiting Merah',
+    'Smokebeef',
+    'Keju',
+    'Nori',
+    'Lumpia',
   ];
 
   @override
