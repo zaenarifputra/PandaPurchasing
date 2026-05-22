@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../providers/stock_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../providers/transaction_provider.dart';
+import '../providers/notification_provider.dart';
 import '../../settings/screens/settings_screen.dart';
 /// Shell screen yang membungkus semua tab Pekerja.
 /// Mengelola bottom navigation bar dan IndexedStack untuk
@@ -26,7 +27,6 @@ class PekerjaShellScreen extends ConsumerStatefulWidget {
 }
 
 class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
-  int _selectedIndex = 0;
   RealtimeChannel? _workerChannel;
 
   final List<Widget> _screens = const [
@@ -107,6 +107,16 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
               ref.invalidate(categoriesProvider);
             }
           },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'app_notifications',
+          callback: (payload) {
+            if (mounted) {
+              ref.invalidate(pekerjaNotificationsProvider);
+            }
+          },
         );
     _workerChannel?.subscribe();
   }
@@ -121,6 +131,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
   Widget build(BuildContext context) {
     final showNotif = ref.watch(showNotifikasiProvider);
     final showSettings = ref.watch(showSettingsProvider);
+    final selectedIndex = ref.watch(pekerjaShellIndexProvider);
 
     return Scaffold(
       body: showSettings
@@ -132,7 +143,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
           : showNotif
               ? const NotifikasiScreen()
               : IndexedStack(
-                  index: _selectedIndex,
+                  index: selectedIndex,
                   children: _screens,
                 ),
       bottomNavigationBar: (showSettings || showNotif) ? null : _buildBottomNavigationBar(),
@@ -196,8 +207,9 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
   }) {
     final showNotif = ref.watch(showNotifikasiProvider);
     final showSettings = ref.watch(showSettingsProvider);
+    final selectedIndex = ref.watch(pekerjaShellIndexProvider);
     // Tidak ada tab yang aktif saat notifikasi atau settings ditampilkan
-    final isSelected = !showNotif && !showSettings && _selectedIndex == index;
+    final isSelected = !showNotif && !showSettings && selectedIndex == index;
 
     return Expanded(
       child: InkWell(
@@ -209,7 +221,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
           if (ref.read(showSettingsProvider)) {
             ref.read(showSettingsProvider.notifier).state = false;
           }
-          setState(() => _selectedIndex = index);
+          ref.read(pekerjaShellIndexProvider.notifier).state = index;
         },
         borderRadius: BorderRadius.circular(12),
         child: Container(
