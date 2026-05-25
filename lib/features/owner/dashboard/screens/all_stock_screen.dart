@@ -66,7 +66,16 @@ class AllStockScreen extends ConsumerWidget {
                       Colors.blue[700]!,
                     ),
                   ),
-                  SizedBox(width: 12.w),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: _buildSummaryCard(
+                      'Menipis',
+                      '${menipisItems.length}',
+                      Icons.trending_down_rounded,
+                      Colors.orange[700]!,
+                    ),
+                  ),
+                  SizedBox(width: 8.w),
                   Expanded(
                     child: _buildSummaryCard(
                       'Kritis',

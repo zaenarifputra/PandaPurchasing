@@ -26,7 +26,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Future<void> _handleStartup() async {
     try {
       // Wait for startup to complete
-      final route = await ref.read(appStartupProvider.future);
+      final route = await ref.refresh(appStartupProvider.future);
       if (mounted) {
         context.go(route);
       }

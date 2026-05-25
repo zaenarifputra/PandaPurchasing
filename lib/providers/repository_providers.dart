@@ -13,6 +13,7 @@ import 'service_providers.dart';
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return ProductRepositoryImpl(
     productService: ref.watch(productServiceProvider),
+    stockService: ref.watch(stockServiceProvider),
   );
 });
 

@@ -46,9 +46,10 @@ class TransactionService {
     } catch (e) {
       // Parse error message dari PostgreSQL/RPC
       final errorMessage = e.toString();
+      final lowerErrorMessage = errorMessage.toLowerCase();
 
-      if (errorMessage.contains('Stok') &&
-          errorMessage.contains('tidak mencukupi')) {
+      if (lowerErrorMessage.contains('stok') &&
+          lowerErrorMessage.contains('tidak mencukupi')) {
         // Extract stock error detail
         rethrow;
       }
@@ -59,7 +60,7 @@ class TransactionService {
         throw Exception('User tidak valid atau tidak aktif');
       }
       if (errorMessage.contains('Mix harus terdiri')) {
-        throw Exception('Mix harus terdiri dari tepat 4 bahan berbeda');
+        throw Exception('Jumlah bahan mix belum sesuai detail produk');
       }
 
       rethrow;
@@ -243,34 +244,21 @@ class TransactionService {
   /// Cancel transaction
   Future<Map<String, dynamic>> cancelTransaction(int transaksiId) async {
     try {
-      // Get transaction details to restore stock
-      final transaction = await getTransactionById(transaksiId);
-      if (transaction == null) {
-        throw Exception('Transaksi tidak ditemukan');
+      final userId = _supabaseService.client.auth.currentUser?.id;
+      if (userId == null) {
+        throw Exception('User tidak terautentikasi. Silakan login ulang.');
       }
 
-      // Restore stock for mix products
-      final details = transaction['details'] as List<dynamic>;
-      for (final detail in details) {
-        final qty = detail['qty'] as int;
-        final mixDetails = detail['mix_details'] as List<dynamic>;
+      final response = await _supabaseService.client.rpc(
+        'batal_transaksi',
+        params: {'p_transaksi_id': transaksiId, 'p_user_id': userId},
+      );
 
-        for (final mix in mixDetails) {
-          final namaBahan = mix['nama_bahan'] as String;
-          await _stockService.increaseStock(namaBahan, qty);
-        }
+      if (response is Map<String, dynamic>) {
+        return response;
       }
 
-      // Update transaction status
-      final response =
-          await _supabaseService.client
-              .from('transaksi')
-              .update({'status': 'dibatalkan'})
-              .eq('id', transaksiId)
-              .select()
-              .single();
-
-      return response;
+      return {'status': 'dibatalkan', 'data': response};
     } catch (e) {
       rethrow;
     }

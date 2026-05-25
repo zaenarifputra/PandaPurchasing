@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/utils/dialog_utils.dart';
 import '../../../../models/transaction_model.dart';
+import '../../../../providers/repository_providers.dart';
+import '../../../../providers/transaction_provider.dart';
 
-class TransactionDetailModal extends StatelessWidget {
+class TransactionDetailModal extends ConsumerWidget {
   final Transaction transaction;
 
   const TransactionDetailModal({super.key, required this.transaction});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
 
     return SafeArea(
@@ -275,8 +279,7 @@ class TransactionDetailModal extends StatelessWidget {
                         width: double.infinity,
                         child: ElevatedButton(
                           onPressed: () {
-                            // TODO: Implement delete transaction
-                            _showDeleteConfirmation(context);
+                            _showDeleteConfirmation(context, ref);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFB71C1C),
@@ -317,41 +320,97 @@ class TransactionDetailModal extends StatelessWidget {
     );
   }
 
-  void _showDeleteConfirmation(BuildContext context) {
+  void _showDeleteConfirmation(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
       builder:
-          (context) => AlertDialog(
+          (dialogContext) => AlertDialog(
             title: Text(
               'Hapus Transaksi?',
               style: GoogleFonts.lexend(fontWeight: FontWeight.w600),
             ),
             content: Text(
-              'Apakah Anda yakin ingin menghapus transaksi ${transaction.transactionNumber}?',
+              'Apakah Anda yakin ingin menghapus transaksi ${transaction.transactionNumber}? Stok akan dikembalikan.',
               style: GoogleFonts.lexend(),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(dialogContext),
                 child: Text(
                   'Batal',
                   style: GoogleFonts.lexend(color: Colors.grey[600]),
                 ),
               ),
               TextButton(
-                onPressed: () {
-                  // TODO: Implement delete logic
-                  Navigator.pop(context); // Close dialog
-                  Navigator.pop(context); // Close modal
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Transaksi berhasil dihapus',
-                        style: GoogleFonts.lexend(),
-                      ),
-                      backgroundColor: const Color(0xFFB71C1C),
-                    ),
+                onPressed: () async {
+                  Navigator.pop(dialogContext); // Close dialog
+
+                  // Show loading
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder:
+                        (_) => Center(
+                          child: Container(
+                            padding: EdgeInsets.all(24.w),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const CircularProgressIndicator(
+                                  color: Color(0xFFB71C1C),
+                                ),
+                                SizedBox(height: 16.h),
+                                Text(
+                                  'Menghapus transaksi...',
+                                  style: GoogleFonts.lexend(fontSize: 14.sp),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                   );
+
+                  try {
+                    final repository = ref.read(transactionRepositoryProvider);
+                    await repository.cancelTransaction(
+                      transaction.id,
+                      'Dihapus oleh owner',
+                    );
+
+                    // Invalidate all transaction providers
+                    ref.invalidate(allTransactionsProvider);
+                    ref.invalidate(filteredTransactionsProvider);
+                    ref.invalidate(todayRevenueProvider);
+                    ref.invalidate(thisMonthRevenueProvider);
+                    ref.invalidate(thisYearRevenueProvider);
+                    ref.invalidate(todayTransactionCountProvider);
+
+                    if (context.mounted) {
+                      Navigator.pop(context); // Close loading
+                      Navigator.pop(context); // Close modal
+                      await AppDialogs.showStatusDialog(
+                        context,
+                        isSuccess: true,
+                        title: 'Berhasil',
+                        message:
+                            'Transaksi ${transaction.transactionNumber} berhasil dihapus.',
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      Navigator.pop(context); // Close loading
+                      await AppDialogs.showStatusDialog(
+                        context,
+                        isSuccess: false,
+                        title: 'Gagal Menghapus',
+                        message: 'Gagal menghapus: ${e.toString()}',
+                      );
+                    }
+                  }
                 },
                 child: Text(
                   'Hapus',

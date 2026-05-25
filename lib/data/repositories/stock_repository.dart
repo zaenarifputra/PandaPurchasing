@@ -23,6 +23,12 @@ abstract class StockRepository {
   /// Add restock
   Future<RestockHistory> addRestock(RestockHistory restock);
 
+  /// Edit restock history and reconcile current stock.
+  Future<RestockHistory> updateRestock(RestockHistory restock);
+
+  /// Delete restock history only. Current stock quantity is not changed.
+  Future<void> deleteRestock(String restockId);
+
   /// Get restock history
   Future<List<RestockHistory>> getRestockHistory({
     DateTime? startDate,
@@ -32,6 +38,9 @@ abstract class StockRepository {
 
   /// Add damaged stock report
   Future<DamagedStock> addDamagedStock(DamagedStock damagedStock);
+
+  /// Delete damaged stock history only. Current stock quantity is not changed.
+  Future<void> deleteDamagedStock(String damagedStockId);
 
   /// Get damaged stock reports
   Future<List<DamagedStock>> getDamagedStockReports({
@@ -46,6 +55,6 @@ abstract class StockRepository {
   /// Update stock item
   Future<StockItem> updateStockItem(StockItem stockItem);
 
-  /// Delete stock item
+  /// Delete stock item from database
   Future<void> deleteStockItem(String id);
 }

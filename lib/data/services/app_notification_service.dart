@@ -41,4 +41,15 @@ class AppNotificationService {
     if (ids.isEmpty) return;
     await _client.from('app_notifications').delete().inFilter('id', ids);
   }
+
+  Future<void> deleteAllNotifications() async {
+    await _client.from('app_notifications').delete().neq('id', 0);
+  }
+
+  Future<void> markAllAsRead() async {
+    await _client
+        .from('app_notifications')
+        .update({'is_read': true})
+        .neq('id', 0);
+  }
 }

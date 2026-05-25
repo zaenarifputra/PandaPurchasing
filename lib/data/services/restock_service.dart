@@ -21,11 +21,8 @@ class RestockService {
     required int jumlahTambah,
   }) async {
     try {
-      // Get current stock
-      final currentStock = await _stockService.getStockByBahan(namaBahan);
-      if (currentStock == null) {
-        throw Exception('Stok bahan $namaBahan tidak ditemukan');
-      }
+      // Custom stock items are allowed, so create the row on first restock.
+      final currentStock = await _stockService.ensureStockExists(namaBahan);
 
       final stokSebelum = currentStock['jumlah'] as int;
       final stokSesudah = stokSebelum + jumlahTambah;
@@ -48,6 +45,89 @@ class RestockService {
       await _stockService.updateStockQuantity(namaBahan, stokSesudah);
 
       return restockLog;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Edit an existing restock log and adjust current stock by the delta.
+  Future<Map<String, dynamic>> updateRestock({
+    required int restockId,
+    required int jumlahTambah,
+  }) async {
+    try {
+      if (jumlahTambah <= 0) {
+        throw Exception('Jumlah restock harus lebih dari 0');
+      }
+
+      final currentLog =
+          await _supabaseService.client
+              .from('restock_log')
+              .select()
+              .eq('id', restockId)
+              .maybeSingle();
+      if (currentLog == null) {
+        throw Exception('Riwayat restock tidak ditemukan');
+      }
+
+      final namaBahan = currentLog['nama_bahan'] as String;
+      final oldQuantity = currentLog['jumlah_tambah'] as int;
+      final stokSebelumLog = currentLog['stok_sebelum'] as int;
+      final delta = jumlahTambah - oldQuantity;
+
+      final currentStock = await _stockService.getStockByBahan(namaBahan);
+      if (currentStock == null) {
+        throw Exception('Stok bahan $namaBahan tidak ditemukan');
+      }
+
+      final currentQuantity = currentStock['jumlah'] as int;
+      final newStockQuantity = currentQuantity + delta;
+      if (newStockQuantity < 0) {
+        throw Exception(
+          'Stok tidak cukup untuk mengurangi riwayat restock ini',
+        );
+      }
+
+      final updatedLog =
+          await _supabaseService.client
+              .from('restock_log')
+              .update({
+                'jumlah_tambah': jumlahTambah,
+                'stok_sesudah': stokSebelumLog + jumlahTambah,
+              })
+              .eq('id', restockId)
+              .select('*, users(username, nama_lengkap)')
+              .single();
+
+      await _stockService.updateStockQuantity(namaBahan, newStockQuantity);
+
+      return updatedLog;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Delete only the restock history row.
+  ///
+  /// This is used for housekeeping so the history table does not keep growing.
+  /// Stock quantity must stay unchanged because the restock has already been
+  /// applied when the log was created.
+  Future<void> deleteRestock({required int restockId}) async {
+    try {
+      final currentLog =
+          await _supabaseService.client
+              .from('restock_log')
+              .select('id')
+              .eq('id', restockId)
+              .maybeSingle();
+      if (currentLog == null) {
+        throw Exception('Riwayat restock tidak ditemukan');
+      }
+
+      await _supabaseService.client
+          .from('restock_log')
+          .delete()
+          .eq('id', restockId);
     } catch (e) {
       rethrow;
     }

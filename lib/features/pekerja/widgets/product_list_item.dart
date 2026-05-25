@@ -17,6 +17,8 @@ class ProductListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isAvailable = product.isAvailable;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -74,14 +76,18 @@ class ProductListItem extends StatelessWidget {
 
           // Tombol tambah
           Material(
-            color: AppColors.primary,
+            color: isAvailable ? AppColors.primary : const Color(0xFFE5E7EB),
             shape: const CircleBorder(),
             child: InkWell(
-              onTap: onAdd,
+              onTap: isAvailable ? onAdd : null,
               customBorder: const CircleBorder(),
-              child: const Padding(
-                padding: EdgeInsets.all(8),
-                child: Icon(Icons.add, color: Colors.white, size: 20),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Icon(
+                  Icons.add,
+                  color: isAvailable ? Colors.white : AppColors.textSecondary,
+                  size: 20,
+                ),
               ),
             ),
           ),

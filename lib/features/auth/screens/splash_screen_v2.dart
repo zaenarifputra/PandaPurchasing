@@ -55,10 +55,10 @@ class _SplashScreenV2State extends ConsumerState<SplashScreenV2>
   Future<void> _handleStartup() async {
     try {
       // Tunggu proses check auth selesai (sudah termasuk delay 2 detik)
-      final route = await ref.read(appStartupProvider.future);
-      
+      final route = await ref.refresh(appStartupProvider.future);
+
       // Tambahkan sedikit delay ekstra agar animasi loading bar terlihat selesai
-      await Future.delayed(const Duration(milliseconds: 800));
+      await Future.delayed(const Duration(milliseconds: 250));
 
       if (mounted) {
         context.go(route);

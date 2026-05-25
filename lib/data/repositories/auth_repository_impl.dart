@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_repository.dart';
+import '../../core/constants/storage_keys.dart';
 import '../../models/user_model.dart';
 import '../services/supabase_service.dart';
 import '../services/storage_service.dart';
@@ -88,11 +89,14 @@ class AuthRepositoryImpl implements AuthRepository {
         rememberMe: true,
       );
 
-      return _mapToUserModel(
+      final user = _mapToUserModel(
         userData,
         fallbackId: authUser.id,
         fallbackUsername: input,
       );
+      await _saveUserSnapshot(user);
+
+      return user;
     } on AuthException catch (e) {
       if (e.message.contains('Invalid login credentials')) {
         throw Exception('Nomor HP/username atau password salah');
@@ -131,6 +135,15 @@ class AuthRepositoryImpl implements AuthRepository {
         throw Exception('Username sudah digunakan');
       }
 
+      if (normalizedPhone != null) {
+        final isPhoneExists = await _supabaseService
+            .isPhoneExists(normalizedPhone)
+            .timeout(_dbTimeout);
+        if (isPhoneExists) {
+          throw Exception('Nomor HP sudah terdaftar');
+        }
+      }
+
       final userData = await _registerPekerjaWithoutEmailRateLimit(
         username: normalizedUsername,
         namaLengkap: namaLengkap,
@@ -157,6 +170,12 @@ class AuthRepositoryImpl implements AuthRepository {
       final msg = e.toString().replaceAll('Exception: ', '');
       if (msg.contains('Username sudah')) rethrow;
       if (msg.contains('Nomor HP sudah')) rethrow;
+      if (msg.contains('users_username_key')) {
+        throw Exception('Username sudah digunakan');
+      }
+      if (msg.contains('users_no_telepon_unique')) {
+        throw Exception('Nomor HP sudah terdaftar');
+      }
       if (msg.contains('Email sudah')) rethrow;
       if (msg.contains('duplicate key') || msg.contains('already exists')) {
         throw Exception('Akun dengan data tersebut sudah terdaftar');
@@ -255,7 +274,15 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<bool> isLoggedIn() async {
     try {
       if (_supabaseService.currentSession != null) return true;
-      return await _sessionService.isSessionValid();
+
+      final hasLocalSession = await _sessionService.isSessionValid();
+      if (!hasLocalSession) return false;
+
+      final refreshToken = await _storageService.getRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) return false;
+
+      await _supabaseService.restoreSession(refreshToken).timeout(_authTimeout);
+      return _supabaseService.currentSession != null;
     } catch (_) {
       return false;
     }
@@ -268,12 +295,16 @@ class AuthRepositoryImpl implements AuthRepository {
           _supabaseService.currentUser?.id ?? await _storageService.getUserId();
       if (userId == null) return null;
 
-      final userData = await _supabaseService.getUserById(userId);
-      if (userData == null) return null;
+      final userData = await _supabaseService
+          .getUserById(userId)
+          .timeout(_dbTimeout);
+      if (userData == null) return await _getCachedUser(fallbackId: userId);
 
-      return _mapToUserModel(userData, fallbackId: userId);
+      final user = _mapToUserModel(userData, fallbackId: userId);
+      await _saveUserSnapshot(user);
+      return user;
     } catch (_) {
-      return null;
+      return await _getCachedUser();
     }
   }
 
@@ -350,13 +381,33 @@ class AuthRepositoryImpl implements AuthRepository {
           .timeout(_dbTimeout);
     } catch (rpcError) {
       final message = rpcError.toString();
+
+      // P0001 from RAISE EXCEPTION may carry a human-readable duplicate
+      // message (e.g. "Username sudah digunakan", "Nomor HP sudah terdaftar").
+      // Extract and rethrow instead of falling through to the signup fallback.
+      if (message.contains('P0001') || rpcError is PostgrestException) {
+        final pgMsg =
+            rpcError is PostgrestException ? (rpcError.message) : message;
+        if (pgMsg.contains('Username sudah digunakan')) {
+          throw Exception('Username sudah digunakan');
+        }
+        if (pgMsg.contains('Nomor HP sudah terdaftar')) {
+          throw Exception('Nomor HP sudah terdaftar');
+        }
+        if (pgMsg.contains('Email sudah terdaftar')) {
+          throw Exception('Email sudah terdaftar');
+        }
+        if (pgMsg.contains('Only owner can register')) {
+          throw Exception('Hanya owner yang dapat mendaftarkan pekerja');
+        }
+      }
+
       final rpcMissing =
           message.contains('create_auth_pekerja') ||
           message.contains('PGRST202') ||
           message.contains('function') ||
           message.contains('schema cache') ||
-          message.contains('Authentication required') ||
-          message.contains('P0001');
+          message.contains('Authentication required');
 
       if (!rpcMissing) rethrow;
 
@@ -511,6 +562,36 @@ class AuthRepositoryImpl implements AuthRepository {
       isActive: userData['is_active'] as bool? ?? true,
       createdAt: _parseDateTime(userData['created_at']),
       updatedAt: _parseDateTime(userData['updated_at']),
+    );
+  }
+
+  Future<void> _saveUserSnapshot(UserModel user) async {
+    await _storageService.setString(StorageKeys.userRole, user.role);
+    await _storageService.setString(StorageKeys.userName, user.namaLengkap);
+    if (user.email != null) {
+      await _storageService.setString(StorageKeys.userEmail, user.email!);
+    }
+    if (user.noTelepon != null) {
+      await _storageService.setString(StorageKeys.userPhone, user.noTelepon!);
+    }
+  }
+
+  Future<UserModel?> _getCachedUser({String? fallbackId}) async {
+    final userId = fallbackId ?? await _storageService.getUserId();
+    if (userId == null || userId.isEmpty) return null;
+
+    final name = await _storageService.getString(StorageKeys.userName);
+    final role = await _storageService.getString(StorageKeys.userRole);
+    final email = await _storageService.getString(StorageKeys.userEmail);
+    final phone = await _storageService.getString(StorageKeys.userPhone);
+
+    return UserModel(
+      id: userId,
+      username: email?.split('@').first ?? phone ?? 'pekerja',
+      namaLengkap: name != null && name.trim().isNotEmpty ? name : 'Pekerja',
+      role: role != null && role.trim().isNotEmpty ? role : 'pekerja',
+      email: email,
+      noTelepon: phone,
     );
   }
 

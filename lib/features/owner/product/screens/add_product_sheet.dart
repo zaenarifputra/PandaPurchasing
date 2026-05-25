@@ -7,6 +7,7 @@ import '../../../../data/services/app_notification_service.dart';
 import '../../../../models/product_model.dart';
 import '../../../../providers/product_provider.dart';
 import '../../../../providers/repository_providers.dart';
+import '../../../../providers/stock_provider.dart';
 
 class AddProductSheet extends ConsumerStatefulWidget {
   const AddProductSheet({super.key});
@@ -21,8 +22,11 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
   final TextEditingController _priceController = TextEditingController();
 
   String _selectedCategory = 'Kukus Besar';
+  String _selectedStockUnit = 'porsi';
+  String _selectedStockCategory = 'Dimsum';
   bool _isSubmitting = false;
-  final List<String> _categories = [
+  final List<String> _customCategories = [];
+  static const List<String> _defaultCategories = [
     'Kukus Besar',
     'Kukus Kecil',
     'Mentai Series',
@@ -88,8 +92,9 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
                 final newCategory = categoryController.text.trim();
                 if (newCategory.isNotEmpty) {
                   setState(() {
-                    if (!_categories.contains(newCategory)) {
-                      _categories.add(newCategory);
+                    if (!_customCategories.contains(newCategory) &&
+                        !_defaultCategories.contains(newCategory)) {
+                      _customCategories.add(newCategory);
                     }
                     _selectedCategory = newCategory;
                   });
@@ -124,8 +129,9 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
       case 'Mentai Series':
         return 'mentai';
       case 'Kukus Besar':
-      default:
         return 'kukus_besar';
+      default:
+        return _slugify(label);
     }
   }
 
@@ -136,9 +142,47 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
       case 'Mentai Series':
         return 'Dimsum Mentai';
       case 'Kukus Besar':
-      default:
         return 'Dimsum Kukus Besar';
+      default:
+        return label;
     }
+  }
+
+  List<String> _categoryLabels(AsyncValue<List<ProductCategory>> asyncValue) {
+    final labels = <String>[..._defaultCategories, ..._customCategories];
+
+    asyncValue.whenData((categories) {
+      for (final category in categories) {
+        final label = _categoryLabelFromProductCategory(category);
+        if (!labels.contains(label)) labels.add(label);
+      }
+    });
+
+    return labels;
+  }
+
+  String _categoryLabelFromProductCategory(ProductCategory category) {
+    switch (category.id) {
+      case 'kukus_besar':
+        return 'Kukus Besar';
+      case 'kukus_kecil':
+        return 'Kukus Kecil';
+      case 'mentai':
+        return 'Mentai Series';
+      case 'mix':
+        return 'Mix';
+      default:
+        return category.name.replaceFirst('Dimsum ', '');
+    }
+  }
+
+  String _slugify(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
   }
 
   int _parsePrice() {
@@ -171,6 +215,8 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
         categoryName: _categoryName(_selectedCategory),
         description: description,
         price: price,
+        stockUnit: _selectedStockUnit,
+        stockCategory: _selectedStockCategory,
       );
 
       final created = await repository.createProduct(product);
@@ -184,6 +230,10 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
 
       ref.invalidate(productsProvider);
       ref.invalidate(productsByCategoryProvider);
+      ref.invalidate(filteredProductsProvider);
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(criticalStockItemsProvider);
+      ref.invalidate(lowStockItemsProvider);
 
       if (mounted) {
         Navigator.pop(context, 'Produk baru berhasil ditambahkan.');
@@ -203,6 +253,9 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final categoryLabels = _categoryLabels(categoriesAsync);
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -259,7 +312,7 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
               spacing: 8.w,
               runSpacing: 8.h,
               children: [
-                ..._categories.map((c) => _buildCategoryChip(c)),
+                ...categoryLabels.map((c) => _buildCategoryChip(c)),
                 _buildAddCategoryChip(),
               ],
             ),
@@ -271,6 +324,30 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
             _buildTextField(
               hint: 'Contoh: Isi 4 pcs',
               controller: _variantController,
+            ),
+            SizedBox(height: 20.h),
+
+            _buildLabel('Satuan Restock'),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                _buildStockUnitChip('Porsi', 'porsi'),
+                _buildStockUnitChip('Pcs', 'pcs'),
+              ],
+            ),
+            SizedBox(height: 20.h),
+
+            _buildLabel('Kategori Restock'),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                _buildStockCategoryChip('Dimsum'),
+                _buildStockCategoryChip('Barang'),
+              ],
             ),
             SizedBox(height: 20.h),
 
@@ -361,6 +438,50 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
       onTap: () {
         setState(() => _selectedCategory = label);
       },
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFB71C1C) : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(20.r),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.lexend(
+            fontSize: 12.sp,
+            fontWeight: FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF757575),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStockUnitChip(String label, String value) {
+    final isSelected = _selectedStockUnit == value;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedStockUnit = value),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFB71C1C) : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(20.r),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.lexend(
+            fontSize: 12.sp,
+            fontWeight: FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF757575),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStockCategoryChip(String label) {
+    final isSelected = _selectedStockCategory == label;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedStockCategory = label),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
         decoration: BoxDecoration(

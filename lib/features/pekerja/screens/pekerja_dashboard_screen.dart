@@ -11,6 +11,8 @@ import '../../../providers/stock_provider.dart';
 import '../../../models/auth_state_model.dart';
 import '../../../models/stock_model.dart';
 import '../providers/ui_provider.dart';
+import '../widgets/pekerja_notification_button.dart';
+import '../widgets/profile_bottom_sheet.dart';
 
 /// Pekerja Dashboard Screen
 ///
@@ -26,7 +28,6 @@ class PekerjaDashboardScreen extends ConsumerStatefulWidget {
 
 class _PekerjaDashboardScreenState
     extends ConsumerState<PekerjaDashboardScreen> {
-
   DateTime _lastUpdated = DateTime.now();
   RealtimeChannel? _dashboardChannel;
 
@@ -160,18 +161,29 @@ class _PekerjaDashboardScreenState
         child: stockItemsAsync.when(
           data: (stockItems) {
             // Convert StockItem models to Map format for existing cards
-            final mappedItems = stockItems.map((item) {
-              final status = item.isCritical ? 'kritis' : (item.isLow ? 'menipis' : 'aman');
-              return {
-                'name': item.name,
-                'current': item.currentQuantity,
-                'status': status,
-                'unit': item.unit.displayName,
-              };
-            }).toList();
+            final mappedItems =
+                stockItems.map((item) {
+                  final status =
+                      item.isCritical
+                          ? 'kritis'
+                          : (item.isLow ? 'menipis' : 'aman');
+                  return {
+                    'name': item.name,
+                    'current': item.currentQuantity,
+                    'status': status,
+                    'unit': item.unit.displayName,
+                  };
+                }).toList();
 
             // Items kritis/menipis untuk alert card
-            final lowStockItems = mappedItems.where((item) => item['status'] == 'kritis' || item['status'] == 'menipis').toList();
+            final lowStockItems =
+                mappedItems
+                    .where(
+                      (item) =>
+                          item['status'] == 'kritis' ||
+                          item['status'] == 'menipis',
+                    )
+                    .toList();
             // Items grid (semua items)
             final gridItems = mappedItems;
 
@@ -182,9 +194,7 @@ class _PekerjaDashboardScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // === Greeting Section ===
-                  _buildWelcomeSection(
-                    currentUser?.namaLengkap ?? 'Pekerja',
-                  ),
+                  _buildWelcomeSection(currentUser?.namaLengkap ?? 'Pekerja'),
 
                   const SizedBox(height: 24),
 
@@ -206,11 +216,17 @@ class _PekerjaDashboardScreenState
                         padding: const EdgeInsets.all(32),
                         child: Column(
                           children: [
-                            Icon(Icons.inventory_2_outlined, size: 48, color: Colors.grey[400]),
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              size: 48,
+                              color: Colors.grey[400],
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               'Belum ada data stok',
-                              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                           ],
                         ),
@@ -220,12 +236,13 @@ class _PekerjaDashboardScreenState
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 1.55,
-                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            mainAxisExtent: 138,
+                          ),
                       itemCount: gridItems.length,
                       itemBuilder: (context, index) {
                         return _buildStockCard(gridItems[index]);
@@ -237,50 +254,70 @@ class _PekerjaDashboardScreenState
               ),
             );
           },
-          loading: () => SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildWelcomeSection(currentUser?.namaLengkap ?? 'Pekerja'),
-                const SizedBox(height: 24),
-                _buildStockHeader(),
-                const SizedBox(height: 40),
-                const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-              ],
-            ),
-          ),
-          error: (error, stack) => SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildWelcomeSection(currentUser?.namaLengkap ?? 'Pekerja'),
-                const SizedBox(height: 24),
-                _buildStockHeader(),
-                const SizedBox(height: 40),
-                Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Gagal memuat stok',
-                        style: AppTextStyles.heading2.copyWith(color: AppColors.textPrimary),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Tarik ke bawah untuk coba lagi',
-                        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
+          loading:
+              () => SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 20,
                 ),
-              ],
-            ),
-          ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildWelcomeSection(currentUser?.namaLengkap ?? 'Pekerja'),
+                    const SizedBox(height: 24),
+                    _buildStockHeader(),
+                    const SizedBox(height: 40),
+                    const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          error:
+              (error, stack) => SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 20,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildWelcomeSection(currentUser?.namaLengkap ?? 'Pekerja'),
+                    const SizedBox(height: 24),
+                    _buildStockHeader(),
+                    const SizedBox(height: 40),
+                    Center(
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: Colors.red[300],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Gagal memuat stok',
+                            style: AppTextStyles.heading2.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Tarik ke bawah untuk coba lagi',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
         ),
       ),
     );
@@ -293,43 +330,54 @@ class _PekerjaDashboardScreenState
       elevation: 0,
       shadowColor: Colors.black.withValues(alpha: 0.08),
       surfaceTintColor: Colors.transparent,
-      leading: GestureDetector(
-        onTap: () {
-          final currentUser = ref.read(currentUserProvider);
-          _showProfileBottomSheet(context, ref, currentUser);
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(10.0),
-          child: Image.asset(
-            'assets/images/panda_mascot.png',
-            fit: BoxFit.contain,
-            errorBuilder:
-                (_, __, ___) => const Icon(
-                  Icons.pets,
-                  color: AppColors.primary,
-                  size: 28,
+      leadingWidth: 0,
+      leading: const SizedBox.shrink(),
+      titleSpacing: 16,
+      title: Row(
+        children: [
+          GestureDetector(
+            onTap: () {
+              final currentUser = ref.read(currentUserProvider);
+              showPekerjaProfileBottomSheet(context, ref, currentUser);
+            },
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.primary, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(1),
+                child: ClipOval(
+                  child: Image(
+                    image: AssetImage('assets/images/image-profile.png'),
+                    fit: BoxFit.cover,
+                  ),
                 ),
+              ),
+            ),
           ),
-        ),
+          const SizedBox(width: 12),
+          Text(
+            'Dashboard',
+            style: AppTextStyles.heading1.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
       ),
-      title: Text(
-        'Dashboard',
-        style: AppTextStyles.heading1.copyWith(
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          color: AppColors.primary,
-        ),
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.notifications_outlined, size: 26),
-          color: AppColors.textPrimary,
-          onPressed: () {
-            ref.read(showNotifikasiProvider.notifier).state = true;
-          },
-        ),
-        const SizedBox(width: 4),
-      ],
+      actions: const [PekerjaNotificationButton()],
     );
   }
 
@@ -402,16 +450,6 @@ class _PekerjaDashboardScreenState
 
   // ─── Consolidated Stock Alert Card (Figma redesign) ──────────────
   Widget _buildStockAlertCard(List<Map<String, dynamic>> items) {
-    // Pick icons for variety
-    final icons = [
-      Icons.inventory_2_rounded,
-      Icons.restaurant_rounded,
-      Icons.local_fire_department_rounded,
-      Icons.egg_rounded,
-      Icons.water_drop_rounded,
-      Icons.fastfood_rounded,
-    ];
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -470,40 +508,209 @@ class _PekerjaDashboardScreenState
             ],
           ),
           const SizedBox(height: 16),
-          // Pill badges wrapped
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: items.asMap().entries.map((entry) {
-              final index = entry.key;
-              final item = entry.value;
-              final icon = icons[index % icons.length];
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF8B1A1A),
-                  borderRadius: BorderRadius.circular(24),
+          // Button to show details
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                _showLowStockDetails(items);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF8B1A1A),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
+                elevation: 0,
+              ),
+              child: Text(
+                'Lihat Detail (${items.length} Barang)',
+                style: AppTextStyles.labelSemiBold.copyWith(
+                  fontSize: 14,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLowStockDetails(List<Map<String, dynamic>> items) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, color: Colors.white, size: 16),
-                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFFD4D4),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.warning_rounded,
+                        color: Color(0xFF8B1A1A),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     Text(
-                      '${item['name']} (${item['current']} ${item['unit']})',
-                      style: AppTextStyles.labelSemiBold.copyWith(
-                        fontSize: 13,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                      'Detail Stok Menipis',
+                      style: AppTextStyles.heading1.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF8B1A1A),
                       ),
                     ),
                   ],
                 ),
-              );
-            }).toList(),
+              ),
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: Color(0xFFF5F5F5)),
+              Flexible(
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  itemCount: items.length,
+                  separatorBuilder:
+                      (context, index) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final isKritis = item['status'] == 'kritis';
+
+                    return TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.0, end: 1.0),
+                      duration: Duration(
+                        milliseconds: 300 + (index * 100).clamp(0, 600),
+                      ),
+                      curve: Curves.easeOutQuart,
+                      builder: (context, value, child) {
+                        return Transform.translate(
+                          offset: Offset(0, 30 * (1 - value)),
+                          child: Opacity(opacity: value, child: child),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color:
+                                isKritis
+                                    ? const Color(0xFFFFE0E0)
+                                    : const Color(0xFFF1E3E3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color:
+                                    isKritis
+                                        ? const Color(0xFFFFE0E0)
+                                        : const Color(0xFFFFF3E0),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                Icons.inventory_2_outlined,
+                                color:
+                                    isKritis
+                                        ? const Color(0xFFEF4444)
+                                        : const Color(0xFFF57C00),
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item['name'],
+                                    style: AppTextStyles.labelSemiBold.copyWith(
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          isKritis
+                                              ? const Color(0xFFFFCDD2)
+                                              : const Color(0xFFFFF3E0),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      isKritis ? 'Kritis' : 'Menipis',
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color:
+                                            isKritis
+                                                ? const Color(0xFFEF4444)
+                                                : const Color(0xFFF57C00),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              '${item['current']} ${item['unit']}',
+                              style: AppTextStyles.heading1.copyWith(
+                                fontSize: 16,
+                                color:
+                                    isKritis
+                                        ? const Color(0xFFEF4444)
+                                        : const Color(0xFFF57C00),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -591,33 +798,42 @@ class _PekerjaDashboardScreenState
             ],
           ),
 
-          const Spacer(),
-
           // Quantity
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${item['current']}',
-                style: AppTextStyles.heading1.copyWith(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: quantityColor,
-                  height: 1,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text(
-                  item['unit'] as String,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomLeft,
+                    child: Text(
+                      '${item['current']}',
+                      style: AppTextStyles.heading1.copyWith(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: quantityColor,
+                        height: 1,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(
+                    item['unit'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
 
           const SizedBox(height: 4),
@@ -626,17 +842,16 @@ class _PekerjaDashboardScreenState
           Text(
             item['name'] as String,
             style: AppTextStyles.labelSemiBold.copyWith(
-              fontSize: 13,
+              fontSize: 12.5,
               color: AppColors.textPrimary,
             ),
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
     );
   }
-
 
   // ─── Refresh ────────────────────────────────────────────────────
   Future<void> _handleRefresh() async {
@@ -646,236 +861,5 @@ class _PekerjaDashboardScreenState
     if (mounted) {
       setState(() => _lastUpdated = DateTime.now());
     }
-  }
-
-  void _showProfileBottomSheet(BuildContext context, WidgetRef ref, dynamic currentUser) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFFFFF7F2),
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Handle bar
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Avatar
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.2),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.person,
-                    color: Colors.white,
-                    size: 36,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // Name
-                Text(
-                  currentUser?.namaLengkap ?? 'Budi',
-                  style: AppTextStyles.heading1.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // Role Badge
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
-                      ),
-                      child: Text(
-                        'PEKERJA',
-                        style: AppTextStyles.labelSemiBold.copyWith(
-                          fontSize: 10,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Dimsum Bakaran',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-                // Menu Items
-                _buildBottomSheetMenuItem(
-                  icon: Icons.settings_outlined,
-                  title: 'Pengaturan Profil',
-                  onTap: () {
-                    Navigator.pop(context); // Close bottom sheet
-                    ref.read(showSettingsProvider.notifier).state = true;
-                  },
-                ),
-                const SizedBox(height: 12),
-                _buildBottomSheetMenuItem(
-                  icon: Icons.history_outlined,
-                  title: 'Riwayat Aktivitas',
-                  onTap: () {
-                    Navigator.pop(context);
-                    // Navigate to Riwayat tab or specific screen
-                  },
-                ),
-                const SizedBox(height: 24),
-                // Logout Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _handleLogout(context, ref);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.logout, size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Keluar Sesi',
-                          style: AppTextStyles.buttonLarge.copyWith(fontSize: 15),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildBottomSheetMenuItem({
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF0F0),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 20),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                title,
-                style: AppTextStyles.labelSemiBold.copyWith(
-                  fontSize: 14,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _handleLogout(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text('Keluar Sesi', style: AppTextStyles.labelSemiBold),
-            content: Text(
-              'Apakah Anda yakin ingin keluar?',
-              style: AppTextStyles.bodyMedium,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text('Batal', style: AppTextStyles.linkPrimary),
-              ),
-              TextButton(
-                onPressed: () async {
-                  Navigator.pop(context);
-                  await ref.read(authProvider.notifier).logout();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Anda telah keluar')),
-                    );
-                    context.go(RouteConstants.login);
-                  }
-                },
-                child: Text(
-                  'Keluar',
-                  style: AppTextStyles.linkPrimary.copyWith(
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-    );
   }
 }

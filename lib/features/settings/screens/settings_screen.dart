@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/route_constants.dart';
+import '../../../core/utils/dialog_utils.dart';
 import '../../../providers/auth_provider.dart';
 import '../widgets/profile_card.dart';
 import '../widgets/settings_section.dart';
@@ -84,54 +85,115 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _handleSaveChanges() {
     // TODO: Save settings changes
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Pengaturan berhasil disimpan'),
-        backgroundColor: AppColors.primary,
-      ),
+    AppDialogs.showStatusDialog(
+      context,
+      isSuccess: true,
+      title: 'Berhasil',
+      message: 'Pengaturan berhasil disimpan.',
     );
   }
 
   void _handleLogout() {
-    // Show confirmation dialog
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder:
-          (context) => AlertDialog(
-            title: Text('Keluar Sesi', style: AppTextStyles.labelSemiBold),
-            content: Text(
-              'Apakah Anda yakin ingin keluar?',
-              style: AppTextStyles.bodyMedium,
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text('Batal', style: AppTextStyles.linkPrimary),
-              ),
-              TextButton(
-                onPressed: () async {
-                  // Tutup dialog
-                  Navigator.pop(context);
-                  
-                  // Lakukan logout
-                  await ref.read(authProvider.notifier).logout();
-                  
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Anda telah keluar')),
-                    );
-                    // Redirect ke halaman login
-                    context.go(RouteConstants.login);
-                  }
-                },
-                child: Text(
-                  'Keluar',
-                  style: AppTextStyles.linkPrimary.copyWith(
-                    color: AppColors.primary,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFEBEE),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.logout_rounded,
+                      color: Color(0xFFB71C1C),
+                      size: 32,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Keluar Sesi',
+                    style: AppTextStyles.heading1.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Apakah Anda yakin ingin keluar dari akun ini?',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: BorderSide(color: Colors.grey[300]!),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Text(
+                            'Batal',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            final router = GoRouter.of(context);
+                            Navigator.pop(dialogContext); // close dialog
+                            await ref.read(authProvider.notifier).logout();
+                            router.go(RouteConstants.login);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFB71C1C),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Text(
+                            'Ya, Keluar',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
     );
   }
@@ -141,7 +203,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final currentUser = ref.watch(currentUserProvider);
     final nama = currentUser?.namaLengkap ?? 'Pekerja';
     final role = currentUser?.role.toUpperCase() ?? 'KASIR';
-    final email = currentUser?.email ?? '${currentUser?.username ?? "pekerja"}@pandapurchasing.com';
+    final email =
+        currentUser?.email ??
+        '${currentUser?.username ?? "pekerja"}@pandapurchasing.com';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -170,7 +234,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   name: nama,
                   role: 'Dimsum Bakaran',
                   position: role,
-                  employeeId: 'ID: ${currentUser?.id.substring(0, 8).toUpperCase() ?? "P-001"}',
+                  employeeId:
+                      'ID: ${currentUser?.id.substring(0, 8).toUpperCase() ?? "P-001"}',
                   email: email,
                 ),
 
@@ -190,9 +255,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: AppDimensions.spacing12),
 
                 SettingsItem(
-                  icon: Icons.email_outlined,
+                  icon: Icons.phone_android_outlined,
                   title: 'Lupa Password',
-                  subtitle: 'Reset kata sandi melalui email',
+                  subtitle: 'Reset kata sandi melalui nomor telepon',
                   onTap: _handleForgotPassword,
                 ),
 

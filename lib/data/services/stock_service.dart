@@ -37,6 +37,66 @@ class StockService {
     }
   }
 
+  /// Create stock item when a new raw material/tool is introduced.
+  Future<Map<String, dynamic>> createStock({
+    required String namaBahan,
+    int initialQuantity = 0,
+    String? unit,
+    String? category,
+  }) async {
+    try {
+      final data = <String, dynamic>{
+        'nama_bahan': namaBahan,
+        'jumlah': initialQuantity,
+      };
+      if (unit != null) data['satuan'] = unit;
+      if (category != null) data['kategori'] = category;
+
+      final response =
+          await _supabaseService.client
+              .from('stok_bahan')
+              .insert(data)
+              .select()
+              .single();
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Ensure a stock row exists before restock/damage operations.
+  Future<Map<String, dynamic>> ensureStockExists(
+    String namaBahan, {
+    int initialQuantity = 0,
+    String? unit,
+    String? category,
+  }) async {
+    try {
+      final existing = await getStockByBahan(namaBahan);
+      if (existing != null) {
+        if (unit != null || category != null) {
+          return await updateStockMetadata(
+            namaBahan,
+            unit: unit,
+            category: category,
+          );
+        }
+        return existing;
+      }
+
+      return await createStock(
+        namaBahan: namaBahan,
+        initialQuantity: initialQuantity,
+        unit: unit,
+        category: category,
+      );
+    } catch (e) {
+      final existing = await getStockByBahan(namaBahan);
+      if (existing != null) return existing;
+      rethrow;
+    }
+  }
+
   /// Get stock by ID
   Future<Map<String, dynamic>?> getStockById(int stockId) async {
     try {
@@ -66,6 +126,50 @@ class StockService {
               .select()
               .single();
       return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Update stock metadata used by restock and damaged-stock screens.
+  Future<Map<String, dynamic>> updateStockMetadata(
+    String namaBahan, {
+    String? unit,
+    String? category,
+  }) async {
+    try {
+      final data = <String, dynamic>{};
+      if (unit != null) data['satuan'] = unit;
+      if (category != null) data['kategori'] = category;
+
+      if (data.isEmpty) {
+        final existing = await getStockByBahan(namaBahan);
+        if (existing == null) {
+          throw Exception('Stok bahan $namaBahan tidak ditemukan');
+        }
+        return existing;
+      }
+
+      final response =
+          await _supabaseService.client
+              .from('stok_bahan')
+              .update(data)
+              .eq('nama_bahan', namaBahan)
+              .select()
+              .single();
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Delete stock row by bahan name when its product has been removed.
+  Future<void> deleteStockByBahan(String namaBahan) async {
+    try {
+      await _supabaseService.client
+          .from('stok_bahan')
+          .delete()
+          .eq('nama_bahan', namaBahan);
     } catch (e) {
       rethrow;
     }

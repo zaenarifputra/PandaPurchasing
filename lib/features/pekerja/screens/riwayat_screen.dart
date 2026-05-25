@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -8,19 +10,56 @@ import '../providers/transaction_provider.dart';
 import '../widgets/transaction_card.dart';
 import '../widgets/filter_chip_row.dart';
 import '../widgets/profile_bottom_sheet.dart';
-import '../providers/ui_provider.dart';
+import '../widgets/pekerja_notification_button.dart';
 
 /// Halaman Riwayat Transaksi.
 /// Menampilkan daftar transaksi hari ini dengan filter metode pembayaran.
-class RiwayatScreen extends ConsumerWidget {
+class RiwayatScreen extends ConsumerStatefulWidget {
   const RiwayatScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RiwayatScreen> createState() => _RiwayatScreenState();
+}
+
+class _RiwayatScreenState extends ConsumerState<RiwayatScreen> {
+  Timer? _midnightRefreshTimer;
+  DateTime _currentDay = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleMidnightRefresh();
+  }
+
+  @override
+  void dispose() {
+    _midnightRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleMidnightRefresh() {
+    _midnightRefreshTimer?.cancel();
+
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    final delay = nextDay.difference(now) + const Duration(seconds: 2);
+
+    _midnightRefreshTimer = Timer(delay, () {
+      if (!mounted) return;
+      setState(() => _currentDay = DateTime.now());
+      ref.invalidate(global.allTransactionsProvider);
+      _scheduleMidnightRefresh();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final transactionsAsync = ref.watch(filteredTransactionsProvider);
     final selectedFilter = ref.watch(transactionFilterProvider);
-    final now = DateTime.now();
-    final dateStr = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
+    final dateStr = DateFormat(
+      'EEEE, d MMMM yyyy',
+      'id_ID',
+    ).format(_currentDay);
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
@@ -28,42 +67,53 @@ class RiwayatScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: GestureDetector(
-          onTap: () {
-            showPekerjaProfileBottomSheet(context, ref, null);
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Image.asset(
-              'assets/images/panda_mascot.png',
-              fit: BoxFit.contain,
-              errorBuilder:
-                  (_, __, ___) => const Icon(
-                    Icons.pets,
-                    color: AppColors.primary,
-                    size: 28,
+        leadingWidth: 0,
+        leading: const SizedBox.shrink(),
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            GestureDetector(
+              onTap: () {
+                showPekerjaProfileBottomSheet(context, ref, null);
+              },
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.primary, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(1),
+                  child: ClipOval(
+                    child: Image(
+                      image: AssetImage('assets/images/image-profile.png'),
+                      fit: BoxFit.cover,
+                    ),
                   ),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Text(
+              'Riwayat Transaksi',
+              style: AppTextStyles.heading1.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
         ),
-        title: Text(
-          'Riwayat Transaksi',
-          style: AppTextStyles.heading1.copyWith(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primary,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined, size: 26),
-            color: AppColors.textPrimary,
-            onPressed: () {
-              ref.read(showNotifikasiProvider.notifier).state = true;
-            },
-          ),
-          const SizedBox(width: 4),
-        ],
+        actions: const [PekerjaNotificationButton()],
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -129,7 +179,9 @@ class RiwayatScreen extends ConsumerWidget {
                               ? ListView(
                                 children: [
                                   SizedBox(
-                                    height: MediaQuery.of(context).size.height * 0.4,
+                                    height:
+                                        MediaQuery.of(context).size.height *
+                                        0.4,
                                     child: Center(
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
@@ -137,24 +189,27 @@ class RiwayatScreen extends ConsumerWidget {
                                           Icon(
                                             Icons.receipt_long_outlined,
                                             size: 48,
-                                            color: AppColors.textSecondary.withValues(
-                                              alpha: 0.3,
-                                            ),
+                                            color: AppColors.textSecondary
+                                                .withValues(alpha: 0.3),
                                           ),
                                           const SizedBox(height: 12),
                                           Text(
                                             'Belum ada transaksi',
-                                            style: AppTextStyles.bodyMedium.copyWith(
-                                              color: AppColors.textSecondary,
-                                            ),
+                                            style: AppTextStyles.bodyMedium
+                                                .copyWith(
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
                                           ),
                                           const SizedBox(height: 8),
                                           Text(
                                             'Tarik ke bawah untuk refresh',
-                                            style: AppTextStyles.bodyMedium.copyWith(
-                                              fontSize: 12,
-                                              color: AppColors.textSecondary.withValues(alpha: 0.5),
-                                            ),
+                                            style: AppTextStyles.bodyMedium
+                                                .copyWith(
+                                                  fontSize: 12,
+                                                  color: AppColors.textSecondary
+                                                      .withValues(alpha: 0.5),
+                                                ),
                                           ),
                                         ],
                                       ),

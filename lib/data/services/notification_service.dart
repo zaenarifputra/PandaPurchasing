@@ -101,8 +101,7 @@ class NotificationService {
   void listenToTransaksi(String role) {
     if (!_isEnabled) return;
 
-    // Hanya Owner yang mendengarkan transaksi masuk
-    if (role != 'owner') return;
+    if (role != 'owner' && role != 'pekerja') return;
 
     // Batalkan listener sebelumnya jika ada
     _transaksiChannel?.unsubscribe();
@@ -116,14 +115,7 @@ class NotificationService {
           table: 'transaksi',
           callback: (payload) {
             debugPrint('New Transaksi: $payload');
-            final data = payload.newRecord;
-            final total = data['total_amount'] ?? data['total_harga'] ?? 0;
-            final cashierName = data['cashier_name'] ?? 'Kasir';
-
-            showNotification(
-              title: 'Transaksi Baru Masuk!',
-              body: '$cashierName mencatat transaksi sejumlah Rp $total',
-            );
+            _showTransactionNotification(payload.newRecord);
           },
         );
 
@@ -186,6 +178,32 @@ class NotificationService {
           },
         );
     _produkChannel?.subscribe();
+  }
+
+  Future<void> _showTransactionNotification(Map<String, dynamic> data) async {
+    final total = data['total_amount'] ?? data['total_harga'] ?? 0;
+    var cashierName = data['cashier_name']?.toString() ?? 'Kasir';
+    final userId = data['user_id']?.toString();
+
+    if (userId != null && userId.isNotEmpty) {
+      try {
+        final user =
+            await _supabase
+                .from('users')
+                .select('nama_lengkap, username')
+                .eq('id', userId)
+                .maybeSingle();
+        cashierName =
+            user?['nama_lengkap']?.toString() ??
+            user?['username']?.toString() ??
+            cashierName;
+      } catch (_) {}
+    }
+
+    await showNotification(
+      title: 'Transaksi Baru Masuk!',
+      body: '$cashierName mencatat transaksi senilai Rp $total',
+    );
   }
 
   void stopListening() {

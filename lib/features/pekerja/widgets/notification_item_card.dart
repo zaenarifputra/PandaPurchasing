@@ -17,13 +17,20 @@ class NotificationItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isRead = notification.isRead;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isRead ? Colors.white : const Color(0xFFFFFBFB),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF0F0F0)),
+        border: Border.all(
+          color:
+              isRead
+                  ? const Color(0xFFF0F0F0)
+                  : AppColors.primary.withValues(alpha: 0.22),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -76,6 +83,18 @@ class NotificationItemCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        if (!isRead) ...[
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(top: 4),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         Text(
                           notification.timeAgo,
                           style: AppTextStyles.bodyMedium.copyWith(

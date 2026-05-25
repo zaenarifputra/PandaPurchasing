@@ -44,6 +44,8 @@ class _TransactionScreenState extends ConsumerState<TransactionScreen> {
               ref.invalidate(allTransactionsProvider);
               ref.invalidate(filteredTransactionsProvider);
               ref.invalidate(todayRevenueProvider);
+              ref.invalidate(thisMonthRevenueProvider);
+              ref.invalidate(thisYearRevenueProvider);
               ref.invalidate(todayTransactionCountProvider);
             }
           },
@@ -391,6 +393,8 @@ class _TransactionScreenState extends ConsumerState<TransactionScreen> {
                 ref.invalidate(allTransactionsProvider);
                 ref.invalidate(filteredTransactionsProvider);
                 ref.invalidate(todayRevenueProvider);
+                ref.invalidate(thisMonthRevenueProvider);
+                ref.invalidate(thisYearRevenueProvider);
                 ref.invalidate(todayTransactionCountProvider);
               },
               color: const Color(0xFFB71C1C),

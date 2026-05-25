@@ -69,6 +69,20 @@ class ProductService {
     }
   }
 
+  /// Count active products that use a variant/stock key.
+  Future<int> countActiveProductsByVariant(String varian) async {
+    try {
+      final response = await _supabaseService.client
+          .from('produk')
+          .select('id')
+          .eq('varian', varian)
+          .eq('is_active', true);
+      return List<Map<String, dynamic>>.from(response).length;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// Create new product (Owner only)
   Future<Map<String, dynamic>> createProduct(
     Map<String, dynamic> productData,

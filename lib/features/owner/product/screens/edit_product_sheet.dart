@@ -7,6 +7,7 @@ import '../../../../data/services/app_notification_service.dart';
 import '../../../../models/product_model.dart';
 import '../../../../providers/product_provider.dart';
 import '../../../../providers/repository_providers.dart';
+import '../../../../providers/stock_provider.dart';
 
 // TODO: Refactor to use Product model instead of ProductVariant
 class EditProductSheet extends ConsumerStatefulWidget {
@@ -22,6 +23,8 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
   late TextEditingController _nameController;
   late TextEditingController _descController;
   late TextEditingController _priceController;
+  late String _selectedStockUnit;
+  late String _selectedStockCategory;
   bool _isSubmitting = false;
   bool _isDeleting = false;
 
@@ -33,6 +36,8 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
     _priceController = TextEditingController(
       text: widget.product.price.toString(),
     );
+    _selectedStockUnit = widget.product.stockUnit;
+    _selectedStockCategory = widget.product.stockCategory;
   }
 
   @override
@@ -71,6 +76,8 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
           name: name,
           description: description,
           price: price,
+          stockUnit: _selectedStockUnit,
+          stockCategory: _selectedStockCategory,
         ),
       );
 
@@ -84,6 +91,10 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
 
       ref.invalidate(productsProvider);
       ref.invalidate(productsByCategoryProvider);
+      ref.invalidate(filteredProductsProvider);
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(criticalStockItemsProvider);
+      ref.invalidate(lowStockItemsProvider);
 
       if (mounted) {
         Navigator.pop(context, 'Produk berhasil diperbarui.');
@@ -116,6 +127,10 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
 
       ref.invalidate(productsProvider);
       ref.invalidate(productsByCategoryProvider);
+      ref.invalidate(filteredProductsProvider);
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(criticalStockItemsProvider);
+      ref.invalidate(lowStockItemsProvider);
 
       if (mounted) {
         Navigator.pop(context, 'Produk berhasil dihapus.');
@@ -185,6 +200,30 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
             _buildLabel('Jumlah/Varian'),
             SizedBox(height: 8.h),
             _buildTextField(controller: _descController),
+            SizedBox(height: 20.h),
+
+            _buildLabel('Satuan Restock'),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                _buildStockUnitChip('Porsi', 'porsi'),
+                _buildStockUnitChip('Pcs', 'pcs'),
+              ],
+            ),
+            SizedBox(height: 20.h),
+
+            _buildLabel('Kategori Restock'),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                _buildStockCategoryChip('Dimsum'),
+                _buildStockCategoryChip('Barang'),
+              ],
+            ),
             SizedBox(height: 20.h),
 
             // Harga Jual
@@ -294,6 +333,50 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
           borderSide: BorderSide.none,
         ),
         contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+      ),
+    );
+  }
+
+  Widget _buildStockUnitChip(String label, String value) {
+    final isSelected = _selectedStockUnit == value;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedStockUnit = value),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFB71C1C) : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(20.r),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.lexend(
+            fontSize: 12.sp,
+            fontWeight: FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF757575),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStockCategoryChip(String label) {
+    final isSelected = _selectedStockCategory == label;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedStockCategory = label),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFB71C1C) : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(20.r),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.lexend(
+            fontSize: 12.sp,
+            fontWeight: FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF757575),
+          ),
+        ),
       ),
     );
   }

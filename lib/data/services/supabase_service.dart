@@ -270,6 +270,22 @@ class SupabaseService {
     }
   }
 
+  /// Check if phone number exists in user profiles.
+  Future<bool> isPhoneExists(String noTelepon) async {
+    try {
+      final normalized = _normalizePhone(noTelepon);
+      final response =
+          await client
+              .from('users')
+              .select('id')
+              .or('no_telepon.eq.$normalized,no_telepon.eq.$noTelepon')
+              .maybeSingle();
+      return response != null;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// Get user profile by phone number.
   Future<Map<String, dynamic>?> getUserByPhone(String noTelepon) async {
     try {

@@ -107,13 +107,13 @@ class ProfileBottomSheet extends ConsumerWidget {
 
     return Row(
       children: [
-        // Avatar
+        // Avatar with profile image
         Container(
           width: 70.w,
           height: 70.w,
           decoration: BoxDecoration(
-            color: _primaryRed,
             shape: BoxShape.circle,
+            border: Border.all(color: _primaryRed, width: 3.w),
             boxShadow: [
               BoxShadow(
                 color: _primaryRed.withValues(alpha: 0.2),
@@ -122,7 +122,12 @@ class ProfileBottomSheet extends ConsumerWidget {
               ),
             ],
           ),
-          child: Icon(Icons.person, color: Colors.white, size: 36.sp),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/images/image-profile.png',
+              fit: BoxFit.cover,
+            ),
+          ),
         ),
         SizedBox(width: 16.w),
         // Info

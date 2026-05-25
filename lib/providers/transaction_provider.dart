@@ -41,29 +41,33 @@ final todayTransactionCountProvider = FutureProvider<int>((ref) async {
 });
 
 /// Top Selling Product Today Provider
+/// Optimized: only fetches today's transactions instead of all
 final topSellingProductTodayProvider = FutureProvider<String?>((ref) async {
   final repository = ref.watch(transactionRepositoryProvider);
   final now = DateTime.now();
   final startOfDay = DateTime(now.year, now.month, now.day);
-  final endOfDay = DateTime(now.year, now.month, now.day, 23, 59, 59);
+  final endOfDay = DateTime(
+    now.year,
+    now.month,
+    now.day + 1,
+  ).subtract(const Duration(microseconds: 1));
 
-  final transactions = await repository.getTransactionsByDateRange(
-    startOfDay,
-    endOfDay,
+  final transactions = await repository.getTransactions(
+    startDate: startOfDay,
+    endDate: endOfDay,
+    status: TransactionStatus.aktif,
   );
 
   if (transactions.isEmpty) return null;
 
   final Map<String, int> productSales = {};
   for (final tx in transactions) {
-    if (tx.status == TransactionStatus.aktif) {
-      for (final item in tx.items) {
-        // Skip default placeholder item
-        if (item.productId == '0') continue;
-        
-        productSales[item.productName] = 
-            (productSales[item.productName] ?? 0) + item.quantity;
-      }
+    for (final item in tx.items) {
+      // Skip default placeholder item
+      if (item.productId == '0') continue;
+
+      productSales[item.productName] =
+          (productSales[item.productName] ?? 0) + item.quantity;
     }
   }
 
@@ -86,12 +90,62 @@ final yesterdayRevenueProvider = FutureProvider<int>((ref) async {
   final repository = ref.watch(transactionRepositoryProvider);
   final now = DateTime.now();
   final yesterday = now.subtract(const Duration(days: 1));
-  final startOfYesterday = DateTime(yesterday.year, yesterday.month, yesterday.day);
-  final endOfYesterday = DateTime(yesterday.year, yesterday.month, yesterday.day, 23, 59, 59);
+  final startOfYesterday = DateTime(
+    yesterday.year,
+    yesterday.month,
+    yesterday.day,
+  );
+  final endOfYesterday = DateTime(
+    yesterday.year,
+    yesterday.month,
+    yesterday.day + 1,
+  ).subtract(const Duration(microseconds: 1));
 
   final transactions = await repository.getTransactionsByDateRange(
     startOfYesterday,
     endOfYesterday,
+  );
+
+  int total = 0;
+  for (final tx in transactions) {
+    if (tx.status == TransactionStatus.aktif) {
+      total += tx.totalAmount;
+    }
+  }
+  return total;
+});
+
+/// This Month Revenue Provider
+final thisMonthRevenueProvider = FutureProvider<int>((ref) async {
+  final repository = ref.watch(transactionRepositoryProvider);
+  final now = DateTime.now();
+  final startOfMonth = DateTime(now.year, now.month, 1);
+  final endOfMonth = DateTime(now.year, now.month + 1, 1).subtract(const Duration(microseconds: 1));
+  
+  final transactions = await repository.getTransactionsByDateRange(
+    startOfMonth,
+    endOfMonth,
+  );
+
+  int total = 0;
+  for (final tx in transactions) {
+    if (tx.status == TransactionStatus.aktif) {
+      total += tx.totalAmount;
+    }
+  }
+  return total;
+});
+
+/// This Year Revenue Provider
+final thisYearRevenueProvider = FutureProvider<int>((ref) async {
+  final repository = ref.watch(transactionRepositoryProvider);
+  final now = DateTime.now();
+  final startOfYear = DateTime(now.year, 1, 1);
+  final endOfYear = DateTime(now.year + 1, 1, 1).subtract(const Duration(microseconds: 1));
+  
+  final transactions = await repository.getTransactionsByDateRange(
+    startOfYear,
+    endOfYear,
   );
 
   int total = 0;

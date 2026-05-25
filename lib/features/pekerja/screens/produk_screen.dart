@@ -5,7 +5,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../providers/product_provider.dart';
 import '../widgets/product_catalog_item.dart';
 import '../widgets/profile_bottom_sheet.dart';
-import '../providers/ui_provider.dart';
+import '../widgets/pekerja_notification_button.dart';
 
 /// Halaman Katalog Produk.
 /// Menampilkan semua produk per kategori dengan search bar dan status badge.
@@ -24,42 +24,53 @@ class ProdukScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: GestureDetector(
-          onTap: () {
-            showPekerjaProfileBottomSheet(context, ref, null);
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Image.asset(
-              'assets/images/panda_mascot.png',
-              fit: BoxFit.contain,
-              errorBuilder:
-                  (_, __, ___) => const Icon(
-                    Icons.pets,
-                    color: AppColors.primary,
-                    size: 28,
+        leadingWidth: 0,
+        leading: const SizedBox.shrink(),
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            GestureDetector(
+              onTap: () {
+                showPekerjaProfileBottomSheet(context, ref, null);
+              },
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.primary, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(1),
+                  child: ClipOval(
+                    child: Image(
+                      image: AssetImage('assets/images/image-profile.png'),
+                      fit: BoxFit.cover,
+                    ),
                   ),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Text(
+              'Produk',
+              style: AppTextStyles.heading1.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
         ),
-        title: Text(
-          'Produk',
-          style: AppTextStyles.heading1.copyWith(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primary,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined, size: 26),
-            color: AppColors.textPrimary,
-            onPressed: () {
-              ref.read(showNotifikasiProvider.notifier).state = true;
-            },
-          ),
-          const SizedBox(width: 4),
-        ],
+        actions: const [PekerjaNotificationButton()],
       ),
       body: Column(
         children: [

@@ -85,7 +85,39 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       setState(() => _isLoading = false);
 
       final errorMsg = e.toString().replaceAll('Exception: ', '');
-      _showPopUp('Registrasi Gagal', errorMsg, false);
+
+      // Show specific messages for duplicate username or phone
+      if (errorMsg.contains('Username sudah digunakan') ||
+          errorMsg.contains('users_username_key')) {
+        _showPopUp(
+          'Username Sudah Digunakan',
+          'Username "${_usernameController.text.trim()}" sudah dipakai oleh akun lain.\n\nSilakan gunakan username yang berbeda.',
+          false,
+        );
+      } else if (errorMsg.contains('Nomor HP sudah terdaftar') ||
+          errorMsg.contains('users_no_telepon_unique')) {
+        _showPopUp(
+          'Nomor HP Sudah Terdaftar',
+          'Nomor HP yang Anda masukkan sudah digunakan oleh akun lain.\n\nSilakan gunakan nomor HP yang berbeda.',
+          false,
+        );
+      } else if (errorMsg.contains('Email sudah terdaftar') ||
+          errorMsg.contains('already registered')) {
+        _showPopUp(
+          'Akun Sudah Terdaftar',
+          'Username atau email ini sudah terdaftar di sistem.\n\nSilakan gunakan username yang berbeda.',
+          false,
+        );
+      } else if (errorMsg.contains('duplicate key') ||
+          errorMsg.contains('already exists')) {
+        _showPopUp(
+          'Data Sudah Digunakan',
+          'Username atau nomor HP yang Anda masukkan sudah terdaftar.\n\nSilakan gunakan data yang berbeda.',
+          false,
+        );
+      } else {
+        _showPopUp('Registrasi Gagal', 'Registrasi gagal: $errorMsg', false);
+      }
     }
   }
 

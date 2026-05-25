@@ -100,7 +100,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
             };
             // Untuk mix products, tambahkan mix_items
             if (item.selectedBahan.isNotEmpty) {
-              map['mix_items'] = item.selectedBahan.map((b) => _parseBahanName(b)).toList();
+              map['mix_items'] =
+                  item.selectedBahan.map((b) => _parseBahanName(b)).toList();
             }
             return map;
           }).toList();
@@ -150,7 +151,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
     } catch (e) {
       debugPrint('[TRX] Error: $e');
       final msg = e.toString();
-      if (msg.contains('Stok') && msg.contains('tidak mencukupi')) {
+      final lowerMsg = msg.toLowerCase();
+      if (lowerMsg.contains('stok') && lowerMsg.contains('tidak mencukupi')) {
         rethrow; // Preserve stok error message
       }
       throw Exception('Gagal membuat transaksi: $msg');
@@ -172,7 +174,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
     try {
       final now = DateTime.now();
       final startOfDay = DateTime(now.year, now.month, now.day);
-      final endOfDay = DateTime(now.year, now.month, now.day, 23, 59, 59);
+      final endOfDay = DateTime(
+        now.year,
+        now.month,
+        now.day + 1,
+      ).subtract(const Duration(microseconds: 1));
 
       final totalSales = await _transactionService.getTotalSalesByDateRange(
         startDate: startOfDay,
@@ -192,7 +198,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
     try {
       if (date != null) {
         final startOfDay = DateTime(date.year, date.month, date.day);
-        final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59);
+        final endOfDay = DateTime(
+          date.year,
+          date.month,
+          date.day + 1,
+        ).subtract(const Duration(microseconds: 1));
 
         final count = await _transactionService.getTransactionCountByDateRange(
           startDate: startOfDay,
@@ -316,6 +326,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }
 
   String _formatProductName(String tipe, String varian) {
+    if (varian == 'mix') return 'Mix';
+
     final tipeName = _formatTipeName(tipe);
     final varianName = _formatVarianName(varian);
     return '$tipeName - $varianName';
@@ -329,8 +341,15 @@ class TransactionRepositoryImpl implements TransactionRepository {
         return 'Dimsum Kukus Besar';
       case 'mentai':
         return 'Dimsum Mentai';
+      case 'mix':
+        return 'Dimsum Mix';
       default:
-        return tipe;
+        return tipe
+            .replaceAll('_', ' ')
+            .split(RegExp(r'\s+'))
+            .where((word) => word.isNotEmpty)
+            .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+            .join(' ');
     }
   }
 

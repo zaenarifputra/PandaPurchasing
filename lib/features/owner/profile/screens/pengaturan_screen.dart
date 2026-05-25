@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/constants/storage_keys.dart';
 import '../../../../core/constants/route_constants.dart';
+import '../../../../core/utils/dialog_utils.dart';
 import '../../../../data/services/notification_service.dart';
 import '../../../../data/services/storage_service.dart';
 import '../../../../providers/auth_provider.dart';
@@ -84,9 +85,12 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
     );
 
     if (!mounted) return;
-    ScaffoldMessenger.of(
+    await AppDialogs.showStatusDialog(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Perubahan disimpan')));
+      isSuccess: true,
+      title: 'Berhasil',
+      message: 'Perubahan disimpan.',
+    );
   }
 
   @override
@@ -246,24 +250,13 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                   ),
                   Divider(height: 1, indent: 70.w, color: Colors.grey[100]),
                   _buildSettingItem(
-                    icon: Icons.help_outline_rounded,
+                    icon: Icons.phone_android_rounded,
                     iconBg: const Color(0xFFFFF0F1),
                     iconColor: _primaryRed,
                     title: 'Lupa Password',
-                    subtitle: 'Reset password pekerja',
+                    subtitle: 'Reset password pekerja dengan no telepon',
                     onTap: () {
                       context.push(RouteConstants.lupaPasswordOwner);
-                    },
-                  ),
-                  Divider(height: 1, indent: 70.w, color: Colors.grey[100]),
-                  _buildSettingItem(
-                    icon: Icons.person_add_alt_1_rounded,
-                    iconBg: const Color(0xFFFFF0F1),
-                    iconColor: _primaryRed,
-                    title: 'Daftarkan Pekerja Baru',
-                    subtitle: 'Tambah anggota tim ke sistem',
-                    onTap: () {
-                      context.push(RouteConstants.register);
                     },
                   ),
                 ],
@@ -321,15 +314,128 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
 
             SizedBox(height: 32.h),
 
-
             // Keluar Sesi Button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () async {
-                  await ref.read(authProvider.notifier).logout();
-                  if (!context.mounted) return;
-                  context.go(RouteConstants.login);
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder:
+                        (dialogContext) => Dialog(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16.r),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.all(24.w),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: EdgeInsets.all(14.w),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFFEBEE),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.logout_rounded,
+                                    color: const Color(0xFFB71C1C),
+                                    size: 32.sp,
+                                  ),
+                                ),
+                                SizedBox(height: 16.h),
+                                Text(
+                                  'Keluar Sesi',
+                                  style: GoogleFonts.lexend(
+                                    fontSize: 18.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: _textPrimary,
+                                  ),
+                                ),
+                                SizedBox(height: 8.h),
+                                Text(
+                                  'Apakah Anda yakin ingin keluar dari akun ini?',
+                                  style: GoogleFonts.lexend(
+                                    fontSize: 13.sp,
+                                    color: _textSecondary,
+                                    height: 1.5,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                SizedBox(height: 22.h),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton(
+                                        onPressed:
+                                            () => Navigator.pop(dialogContext),
+                                        style: OutlinedButton.styleFrom(
+                                          padding: EdgeInsets.symmetric(
+                                            vertical: 12.h,
+                                          ),
+                                          side: BorderSide(
+                                            color: Colors.grey[300]!,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8.r,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Batal',
+                                          style: GoogleFonts.lexend(
+                                            fontSize: 14.sp,
+                                            fontWeight: FontWeight.w600,
+                                            color: _textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: 12.w),
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        onPressed: () async {
+                                          final router = GoRouter.of(context);
+                                          Navigator.pop(dialogContext); // close dialog
+                                          await ref
+                                              .read(authProvider.notifier)
+                                              .logout();
+                                          router.go(RouteConstants.login);
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(
+                                            0xFFB71C1C,
+                                          ),
+                                          foregroundColor: Colors.white,
+                                          padding: EdgeInsets.symmetric(
+                                            vertical: 12.h,
+                                          ),
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8.r,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Ya, Keluar',
+                                          style: GoogleFonts.lexend(
+                                            fontSize: 14.sp,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFFF0F1),

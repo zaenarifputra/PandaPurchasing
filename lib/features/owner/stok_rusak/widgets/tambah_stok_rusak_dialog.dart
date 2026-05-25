@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/dialog_utils.dart';
 import '../../../../models/stock_model.dart';
 import '../../../../providers/stock_provider.dart';
 
@@ -14,17 +15,21 @@ class TambahStokRusakDialog extends ConsumerStatefulWidget {
     StockUnit unit,
     DamageCategory category,
     String notes,
-  )? onSubmit;
+  )?
+  onSubmit;
 
   const TambahStokRusakDialog({super.key, this.onSubmit});
 
   @override
-  ConsumerState<TambahStokRusakDialog> createState() => _TambahStokRusakDialogState();
+  ConsumerState<TambahStokRusakDialog> createState() =>
+      _TambahStokRusakDialogState();
 }
 
 class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
   final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _jumlahController = TextEditingController(text: '0');
+  final TextEditingController _jumlahController = TextEditingController(
+    text: '0',
+  );
   final TextEditingController _alasanController = TextEditingController();
 
   StockItem? _selectedItem;
@@ -66,12 +71,14 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
   }
 
   Future<void> _simpan() async {
-    if (_selectedItem == null || _jumlah <= 0 || _alasanController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Harap lengkapi bahan, jumlah (minimal 1), dan alasan.'),
-          backgroundColor: Colors.red,
-        ),
+    if (_selectedItem == null ||
+        _jumlah <= 0 ||
+        _alasanController.text.trim().isEmpty) {
+      await AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Kolom Belum Lengkap',
+        message: 'Harap lengkapi bahan, jumlah (minimal 1), dan alasan.',
       );
       return;
     }
@@ -139,7 +146,7 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
               ),
             ),
             Divider(height: 1, color: Colors.red.shade100),
-            
+
             Flexible(
               child: SingleChildScrollView(
                 padding: EdgeInsets.all(20.w),
@@ -156,15 +163,19 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
                       ),
                     ),
                     SizedBox(height: 8.h),
-                    
+
                     stockItemsAsync.when(
                       data: (stockItems) {
                         final query = _searchController.text.toLowerCase();
-                        final filtered = query.isEmpty
-                            ? stockItems
-                            : stockItems
-                                .where((s) => s.name.toLowerCase().contains(query))
-                                .toList();
+                        final filtered =
+                            query.isEmpty
+                                ? stockItems
+                                : stockItems
+                                    .where(
+                                      (s) =>
+                                          s.name.toLowerCase().contains(query),
+                                    )
+                                    .toList();
 
                         return Container(
                           decoration: BoxDecoration(
@@ -181,94 +192,125 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
                                     fontSize: 14.sp,
                                     color: Colors.grey[500],
                                   ),
-                                  prefixIcon: Icon(Icons.search, color: Colors.grey[500]),
+                                  prefixIcon: Icon(
+                                    Icons.search,
+                                    color: Colors.grey[500],
+                                  ),
                                   border: InputBorder.none,
-                                  contentPadding: EdgeInsets.symmetric(vertical: 12.h),
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 12.h,
+                                  ),
                                 ),
                                 onChanged: (_) => setState(() {}),
                               ),
                               Divider(height: 1, color: Colors.grey.shade300),
                               Container(
                                 constraints: BoxConstraints(maxHeight: 150.h),
-                                child: filtered.isEmpty
-                                    ? Padding(
-                                        padding: EdgeInsets.all(16.w),
-                                        child: Text(
-                                          'Tidak ada bahan ditemukan',
-                                          style: GoogleFonts.lexend(
-                                            fontSize: 13.sp,
-                                            color: Colors.grey[500],
+                                child:
+                                    filtered.isEmpty
+                                        ? Padding(
+                                          padding: EdgeInsets.all(16.w),
+                                          child: Text(
+                                            'Tidak ada bahan ditemukan',
+                                            style: GoogleFonts.lexend(
+                                              fontSize: 13.sp,
+                                              color: Colors.grey[500],
+                                            ),
                                           ),
-                                        ),
-                                      )
-                                    : ListView.separated(
-                                        shrinkWrap: true,
-                                        itemCount: filtered.length,
-                                        separatorBuilder: (context, index) =>
-                                            Divider(height: 1, color: Colors.grey.shade300),
-                                        itemBuilder: (context, index) {
-                                          final item = filtered[index];
-                                          final isSelected = _selectedItem?.id == item.id;
-                                          return InkWell(
-                                            onTap: () {
-                                              setState(() {
-                                                _selectedItem = item;
-                                              });
-                                            },
-                                            child: Container(
-                                              color: isSelected ? Colors.red.shade50 : null,
-                                              padding: EdgeInsets.symmetric(
-                                                  horizontal: 12.w, vertical: 12.h),
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.spaceBetween,
-                                                children: [
-                                                  Text(
-                                                    item.name,
-                                                    style: GoogleFonts.lexend(
-                                                      fontSize: 14.sp,
-                                                      fontWeight: isSelected
-                                                          ? FontWeight.w600
-                                                          : FontWeight.normal,
-                                                    ),
-                                                  ),
-                                                  Container(
-                                                    padding: EdgeInsets.symmetric(
-                                                        horizontal: 8.w, vertical: 4.h),
-                                                    decoration: BoxDecoration(
-                                                      color: Colors.grey[200],
-                                                      borderRadius:
-                                                          BorderRadius.circular(4.r),
-                                                    ),
-                                                    child: Text(
-                                                      item.unit.displayName,
+                                        )
+                                        : ListView.separated(
+                                          shrinkWrap: true,
+                                          itemCount: filtered.length,
+                                          separatorBuilder:
+                                              (context, index) => Divider(
+                                                height: 1,
+                                                color: Colors.grey.shade300,
+                                              ),
+                                          itemBuilder: (context, index) {
+                                            final item = filtered[index];
+                                            final isSelected =
+                                                _selectedItem?.id == item.id;
+                                            return InkWell(
+                                              onTap: () {
+                                                setState(() {
+                                                  _selectedItem = item;
+                                                });
+                                              },
+                                              child: Container(
+                                                color:
+                                                    isSelected
+                                                        ? Colors.red.shade50
+                                                        : null,
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: 12.w,
+                                                  vertical: 12.h,
+                                                ),
+                                                child: Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Text(
+                                                      item.name,
                                                       style: GoogleFonts.lexend(
-                                                        fontSize: 12.sp,
-                                                        color: Colors.grey[700],
+                                                        fontSize: 14.sp,
+                                                        fontWeight:
+                                                            isSelected
+                                                                ? FontWeight
+                                                                    .w600
+                                                                : FontWeight
+                                                                    .normal,
                                                       ),
                                                     ),
-                                                  ),
-                                                ],
+                                                    Container(
+                                                      padding:
+                                                          EdgeInsets.symmetric(
+                                                            horizontal: 8.w,
+                                                            vertical: 4.h,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.grey[200],
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              4.r,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        item.unit.displayName,
+                                                        style:
+                                                            GoogleFonts.lexend(
+                                                              fontSize: 12.sp,
+                                                              color:
+                                                                  Colors
+                                                                      .grey[700],
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
-                                            ),
-                                          );
-                                        },
-                                      ),
+                                            );
+                                          },
+                                        ),
                               ),
                             ],
                           ),
                         );
                       },
-                      loading: () => const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: CircularProgressIndicator(color: Color(0xFFB71C1C)),
-                        ),
-                      ),
-                      error: (_, __) => Text(
-                        'Gagal memuat data bahan',
-                        style: GoogleFonts.lexend(color: Colors.red),
-                      ),
+                      loading:
+                          () => const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(16),
+                              child: CircularProgressIndicator(
+                                color: Color(0xFFB71C1C),
+                              ),
+                            ),
+                          ),
+                      error:
+                          (_, __) => Text(
+                            'Gagal memuat data bahan',
+                            style: GoogleFonts.lexend(color: Colors.red),
+                          ),
                     ),
                     SizedBox(height: 16.h),
 
@@ -285,30 +327,47 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
                     Wrap(
                       spacing: 8.w,
                       runSpacing: 8.h,
-                      children: _categories.map((cat) {
-                        final isSelected = _selectedCategory == cat;
-                        return GestureDetector(
-                          onTap: () => setState(() => _selectedCategory = cat),
-                          child: Container(
-                            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
-                            decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFFB71C1C) : Colors.white,
-                              borderRadius: BorderRadius.circular(20.r),
-                              border: Border.all(
-                                color: isSelected ? const Color(0xFFB71C1C) : Colors.grey[300]!,
+                      children:
+                          _categories.map((cat) {
+                            final isSelected = _selectedCategory == cat;
+                            return GestureDetector(
+                              onTap:
+                                  () => setState(() => _selectedCategory = cat),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 14.w,
+                                  vertical: 8.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      isSelected
+                                          ? const Color(0xFFB71C1C)
+                                          : Colors.white,
+                                  borderRadius: BorderRadius.circular(20.r),
+                                  border: Border.all(
+                                    color:
+                                        isSelected
+                                            ? const Color(0xFFB71C1C)
+                                            : Colors.grey[300]!,
+                                  ),
+                                ),
+                                child: Text(
+                                  _categoryLabel(cat),
+                                  style: GoogleFonts.lexend(
+                                    fontSize: 12.sp,
+                                    fontWeight:
+                                        isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                    color:
+                                        isSelected
+                                            ? Colors.white
+                                            : Colors.grey[700],
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              _categoryLabel(cat),
-                              style: GoogleFonts.lexend(
-                                fontSize: 12.sp,
-                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                color: isSelected ? Colors.white : Colors.grey[700],
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
                     ),
                     SizedBox(height: 16.h),
 
@@ -346,6 +405,9 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
                                     ),
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      disabledBorder: InputBorder.none,
                                       isDense: true,
                                       contentPadding: EdgeInsets.zero,
                                     ),
@@ -356,8 +418,10 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
                                         _jumlahController.text = cleanText;
                                         _jumlahController.selection =
                                             TextSelection.fromPosition(
-                                          TextPosition(offset: cleanText.length),
-                                        );
+                                              TextPosition(
+                                                offset: cleanText.length,
+                                              ),
+                                            );
                                       }
                                       setState(() {
                                         _jumlah = numVal;
@@ -438,18 +502,23 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8.r),
-                          borderSide: const BorderSide(color: Color(0xFFB71C1C)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFB71C1C),
+                          ),
                         ),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 16.w,
+                          vertical: 12.h,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            
+
             Divider(height: 1, color: Colors.red.shade100),
-            
+
             // Buttons
             Padding(
               padding: EdgeInsets.all(16.w),
@@ -486,23 +555,24 @@ class _TambahStokRusakDialogState extends ConsumerState<TambahStokRusakDialog> {
                           borderRadius: BorderRadius.circular(8.r),
                         ),
                       ),
-                      child: _isSubmitting
-                          ? SizedBox(
-                              width: 20.w,
-                              height: 20.w,
-                              child: const CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
+                      child:
+                          _isSubmitting
+                              ? SizedBox(
+                                width: 20.w,
+                                height: 20.w,
+                                child: const CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                              : Text(
+                                'Simpan',
+                                style: GoogleFonts.lexend(
+                                  fontSize: 16.sp,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            )
-                          : Text(
-                              'Simpan',
-                              style: GoogleFonts.lexend(
-                                fontSize: 16.sp,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
                     ),
                   ),
                 ],

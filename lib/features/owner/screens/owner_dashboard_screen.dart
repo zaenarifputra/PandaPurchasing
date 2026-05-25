@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +38,8 @@ class OwnerDashboardScreen extends ConsumerStatefulWidget {
 class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
   final _storageService = StorageService();
   RealtimeChannel? _dashboardChannel;
+  Timer? _midnightRefreshTimer;
+  DateTime _dashboardDay = DateTime.now();
 
   @override
   void initState() {
@@ -44,6 +48,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showWelcomeNotificationOnce();
     });
+    _scheduleMidnightRefresh();
 
     // Listen to realtime changes for dashboard
     _dashboardChannel = Supabase.instance.client
@@ -56,6 +61,8 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             if (mounted) {
               ref.invalidate(todayRevenueProvider);
               ref.invalidate(yesterdayRevenueProvider);
+              ref.invalidate(thisMonthRevenueProvider);
+              ref.invalidate(thisYearRevenueProvider);
               ref.invalidate(todayTransactionCountProvider);
               ref.invalidate(topSellingProductTodayProvider);
             }
@@ -88,8 +95,33 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
   @override
   void dispose() {
+    _midnightRefreshTimer?.cancel();
     _dashboardChannel?.unsubscribe();
     super.dispose();
+  }
+
+  void _scheduleMidnightRefresh() {
+    _midnightRefreshTimer?.cancel();
+
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    final delay = nextDay.difference(now) + const Duration(seconds: 2);
+
+    _midnightRefreshTimer = Timer(delay, () {
+      if (!mounted) return;
+      setState(() => _dashboardDay = DateTime.now());
+      _invalidateDailyMetrics();
+      _scheduleMidnightRefresh();
+    });
+  }
+
+  void _invalidateDailyMetrics() {
+    ref.invalidate(todayRevenueProvider);
+    ref.invalidate(yesterdayRevenueProvider);
+    ref.invalidate(thisMonthRevenueProvider);
+    ref.invalidate(thisYearRevenueProvider);
+    ref.invalidate(todayTransactionCountProvider);
+    ref.invalidate(topSellingProductTodayProvider);
   }
 
   Future<void> _showWelcomeNotificationOnce() async {
@@ -172,10 +204,8 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       appBar: const OwnerAppBar(title: 'Dashboard'),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(todayRevenueProvider);
-          ref.invalidate(yesterdayRevenueProvider);
-          ref.invalidate(todayTransactionCountProvider);
-          ref.invalidate(topSellingProductTodayProvider);
+          setState(() => _dashboardDay = DateTime.now());
+          _invalidateDailyMetrics();
           ref.invalidate(criticalStockItemsProvider);
           ref.invalidate(allStockItemsProvider);
 
@@ -183,6 +213,8 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             await Future.wait([
               ref.read(todayRevenueProvider.future),
               ref.read(yesterdayRevenueProvider.future),
+              ref.read(thisMonthRevenueProvider.future),
+              ref.read(thisYearRevenueProvider.future),
               ref.read(todayTransactionCountProvider.future),
               ref.read(topSellingProductTodayProvider.future),
               ref.read(criticalStockItemsProvider.future),
@@ -192,50 +224,80 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Dashboard',
-                style: AppTextStyles.heading1.copyWith(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF24191C),
+              // Greeting with user name
+              Builder(
+                builder: (context) {
+                  final user = ref.watch(currentUserProvider);
+                  final greeting = _getGreeting();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$greeting,',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontSize: 14,
+                          color: const Color(0xFF8A777B),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        user?.namaLengkap ?? 'Owner',
+                        style: AppTextStyles.heading1.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF24191C),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 6),
+              // Date row
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0F1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 14,
+                      color: Colors.red[400],
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      DateFormat(
+                        'EEEE, dd MMMM yyyy',
+                        'id_ID',
+                      ).format(_dashboardDay),
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF6B5559),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    Icons.calendar_today_outlined,
-                    size: 20,
-                    color: Colors.brown[300],
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    DateFormat(
-                      'EEEE, dd MMMM yyyy',
-                      'id_ID',
-                    ).format(DateTime.now()),
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF5B444A),
-                    ),
-                  ),
-                ],
-              ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               _buildStokKritisAlert(context),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               _buildPendapatanCard(),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               SizedBox(
                 height: 170,
@@ -243,7 +305,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: _buildTotalTransaksiCard()),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 14),
                     Expanded(child: _buildProdukTerlarisCard()),
                   ],
                 ),
@@ -260,6 +322,14 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       ),
       bottomNavigationBar: const OwnerBottomNav(currentIndex: 0),
     );
+  }
+
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 11) return 'Selamat Pagi';
+    if (hour < 15) return 'Selamat Siang';
+    if (hour < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
   }
 
   Widget _buildStokKritisAlert(BuildContext context) {
@@ -280,25 +350,38 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFE8F0),
-            borderRadius: BorderRadius.circular(10),
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFF0F0), Color(0xFFFFE4E8)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFFFCDD2).withValues(alpha: 0.6)),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFB71C1C).withValues(alpha: 0.08),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
+                color: const Color(0xFFB71C1C).withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                size: 24,
-                color: Colors.red[100],
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.red[50],
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.red[200]!),
+                ),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 20,
+                  color: Colors.red[600],
+                ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,23 +394,23 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                         color: const Color(0xFF24191C),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       names,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.bodyMedium.copyWith(
-                        color: const Color(0xFF684D54),
-                        fontSize: 14,
+                        color: const Color(0xFF7B5A60),
+                        fontSize: 13,
                         height: 1.4,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              TextButton(
-                onPressed: () {
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -335,23 +418,30 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                     ),
                   );
                 },
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.55),
+                child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: 14,
                     vertical: 8,
                   ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFFCDD2)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.red.withValues(alpha: 0.06),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                ),
-                child: Text(
-                  'Lihat Detail',
-                  style: AppTextStyles.labelSemiBold.copyWith(
-                    color: Colors.red[700],
-                    fontSize: 13,
+                  child: Text(
+                    'Lihat Detail',
+                    style: AppTextStyles.labelSemiBold.copyWith(
+                      color: Colors.red[700],
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -369,13 +459,13 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
   BoxDecoration _dashboardCardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: const Color(0xFFF1E3E3)),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFF1E3E3).withValues(alpha: 0.7)),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.04),
-          blurRadius: 18,
-          offset: const Offset(0, 8),
+          color: Colors.black.withValues(alpha: 0.03),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
         ),
       ],
     );
@@ -383,79 +473,198 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
 
   Widget _metricIcon(IconData icon) {
     return Container(
-      padding: const EdgeInsets.all(7),
+      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFEDF2),
-        borderRadius: BorderRadius.circular(6),
+        color: const Color(0xFFFFF0F1),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(icon, color: Colors.red[700], size: 22),
+      child: Icon(icon, color: Colors.red[700], size: 20),
     );
   }
 
   Widget _buildPendapatanCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _dashboardCardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _metricIcon(Icons.payments_outlined),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Pendapatan Hari Ini',
-                  style: AppTextStyles.labelSemiBold.copyWith(
-                    color: const Color(0xFF6B5559),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+    return GestureDetector(
+      onTap: () => _showRevenueTrackingDialog(context),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: _dashboardCardDecoration(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _metricIcon(Icons.payments_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Pendapatan Hari Ini',
+                    style: AppTextStyles.labelSemiBold.copyWith(
+                      color: const Color(0xFF6B5559),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: ref
-                    .watch(todayRevenueProvider)
-                    .when(
-                      data:
-                          (revenue) => FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Rp ${NumberFormat('#,###', 'id_ID').format(revenue)}',
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: Colors.grey[400],
+                  size: 14,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ref
+                      .watch(todayRevenueProvider)
+                      .when(
+                        data:
+                            (revenue) => FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Rp ${NumberFormat('#,###', 'id_ID').format(revenue)}',
+                                style: AppTextStyles.heading1.copyWith(
+                                  color: Colors.red[700],
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                        loading:
+                            () => const SizedBox(
+                              height: 28,
+                              width: 28,
+                              child: CircularProgressIndicator(),
+                            ),
+                        error:
+                            (e, st) => Text(
+                              '-',
                               style: AppTextStyles.heading1.copyWith(
                                 color: Colors.red[700],
                                 fontSize: 24,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                          ),
-                      loading:
-                          () => const SizedBox(
-                            height: 28,
-                            width: 28,
-                            child: CircularProgressIndicator(),
-                          ),
-                      error:
-                          (e, st) => Text(
-                            '-',
-                            style: AppTextStyles.heading1.copyWith(
-                              color: Colors.red[700],
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
+                      ),
+                ),
+                const SizedBox(width: 12),
+                _buildPercentageBadge(),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRevenueTrackingDialog(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Tracking Omset',
+                    style: AppTextStyles.heading2.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF24191C),
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, color: Colors.grey[600]),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              _buildPercentageBadge(),
+              const SizedBox(height: 8),
+              Text(
+                'Laporan ringkas omset restoran secara real-time.',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: Colors.grey[600],
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 24),
+              _buildRevenueRow('Hari Ini', todayRevenueProvider),
+              const SizedBox(height: 12),
+              _buildRevenueRow('Bulan Ini', thisMonthRevenueProvider),
+              const SizedBox(height: 12),
+              _buildRevenueRow('Tahun Ini', thisYearRevenueProvider),
+              const SizedBox(height: 16),
             ],
           ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRevenueRow(
+    String title,
+    ProviderListenable<AsyncValue<int>> provider,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7F2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFE8F0)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            title,
+            style: AppTextStyles.labelSemiBold.copyWith(
+              color: const Color(0xFF6B5559),
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          ref
+              .watch(provider)
+              .when(
+                data:
+                    (revenue) => Text(
+                      'Rp ${NumberFormat('#,###', 'id_ID').format(revenue)}',
+                      style: AppTextStyles.heading1.copyWith(
+                        color: Colors.red[700],
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                loading:
+                    () => const SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                error:
+                    (e, st) => Text(
+                      '-',
+                      style: AppTextStyles.heading1.copyWith(
+                        color: Colors.red[700],
+                        fontSize: 16,
+                      ),
+                    ),
+              ),
         ],
       ),
     );
@@ -668,70 +877,55 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             .when(
               data: (stocks) {
                 if (stocks.isEmpty) {
-                  return const Center(child: Text('Belum ada data stok'));
+                  return _buildStockConditionMessageCard(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'Belum ada data stok',
+                    message: 'Tambahkan bahan agar kondisi stok bisa dipantau.',
+                    color: Colors.grey[700]!,
+                  );
                 }
 
-                // Prioritize critical and low stocks, then normal
-                final sortedStocks = List<StockItem>.from(stocks);
-                sortedStocks.sort((a, b) {
-                  if (a.isCritical && !b.isCritical) return -1;
-                  if (!a.isCritical && b.isCritical) return 1;
-                  if (a.isLow && !b.isLow) return -1;
-                  if (!a.isLow && b.isLow) return 1;
-                  return 0;
-                });
+                final safeCount = stocks.where((stock) => stock.isSafe).length;
+                final lowCount = stocks.where((stock) => stock.isLow).length;
+                final criticalCount =
+                    stocks.where((stock) => stock.isCritical).length;
 
-                final displayStocks = sortedStocks.take(3).toList();
-
-                return Column(
-                  children:
-                      displayStocks.map((stock) {
-                        String subtitle =
-                            'Aman (${stock.currentQuantity} ${stock.unit.displayName})';
-                        Color subtitleColor = Colors.green[700]!;
-
-                        if (stock.isCritical) {
-                          subtitle =
-                              'Kritis (${stock.currentQuantity} ${stock.unit.displayName})';
-                          subtitleColor = Colors.red[700]!;
-                        } else if (stock.isLow) {
-                          subtitle =
-                              'Menipis (${stock.currentQuantity} ${stock.unit.displayName})';
-                          subtitleColor = Colors.orange[700]!;
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildStokItem(
-                            icon: Icons.inventory_2,
-                            title: stock.name,
-                            subtitle: subtitle,
-                            subtitleColor: subtitleColor,
-                            iconColor: Colors.red[700]!,
-                          ),
-                        );
-                      }).toList(),
+                return _buildStockConditionSummary(
+                  totalCount: stocks.length,
+                  safeCount: safeCount,
+                  lowCount: lowCount,
+                  criticalCount: criticalCount,
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading:
+                  () => _buildStockConditionMessageCard(
+                    icon: Icons.hourglass_top_rounded,
+                    title: 'Memuat kondisi stok',
+                    message: 'Mengambil data stok terbaru.',
+                    color: Colors.red[700]!,
+                    showLoader: true,
+                  ),
               error:
-                  (e, st) => Text(
-                    'Error: $e',
-                    style: const TextStyle(color: Colors.red),
+                  (e, st) => _buildStockConditionMessageCard(
+                    icon: Icons.error_outline_rounded,
+                    title: 'Stok belum terbaca',
+                    message: 'Tarik ulang halaman untuk mengambil data stok.',
+                    color: Colors.red[700]!,
                   ),
             ),
       ],
     );
   }
 
-  Widget _buildStokItem({
+  Widget _buildStockConditionMessageCard({
     required IconData icon,
     required String title,
-    required String subtitle,
-    required Color subtitleColor,
-    required Color iconColor,
+    required String message,
+    required Color color,
+    bool showLoader = false,
   }) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: _dashboardCardDecoration(),
       child: Row(
@@ -739,12 +933,22 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFEDF2),
-              borderRadius: BorderRadius.circular(6),
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: iconColor, size: 24),
+            child:
+                showLoader
+                    ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: color,
+                      ),
+                    )
+                    : Icon(icon, color: color, size: 22),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -752,20 +956,213 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                 Text(
                   title,
                   style: AppTextStyles.labelSemiBold.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF3A2A2D),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
-                  subtitle,
+                  message,
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: subtitleColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    color: const Color(0xFF8A777B),
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStockConditionSummary({
+    required int totalCount,
+    required int safeCount,
+    required int lowCount,
+    required int criticalCount,
+  }) {
+    final alertText =
+        criticalCount > 0
+            ? '$criticalCount bahan sekarat perlu restock segera'
+            : lowCount > 0
+            ? '$lowCount bahan menipis perlu dipantau'
+            : 'Semua stok berada dalam kondisi aman';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _dashboardCardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: Icon + Title
+          Row(
+            children: [
+              _metricIcon(Icons.inventory_2_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Status Persediaan',
+                      style: AppTextStyles.labelSemiBold.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF24191C),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$totalCount bahan terpantau',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: const Color(0xFF8A777B),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // AMAN row
+          _buildStockStatusRow(
+            label: 'AMAN',
+            subtitle: 'Persediaan cukup',
+            count: safeCount,
+            icon: Icons.check_circle_outline,
+            accentColor: Colors.green[700]!,
+            backgroundColor: const Color(0xFFF1F9F1),
+          ),
+          const SizedBox(height: 10),
+
+          // MENIPIS row
+          _buildStockStatusRow(
+            label: 'MENIPIS',
+            subtitle: 'Hampir habis',
+            count: lowCount,
+            icon: Icons.warning_amber_rounded,
+            accentColor: Colors.orange[700]!,
+            backgroundColor: const Color(0xFFFFF8F0),
+          ),
+          const SizedBox(height: 10),
+
+          // SEKARAT row
+          _buildStockStatusRow(
+            label: 'SEKARAT',
+            subtitle: 'Butuh restock segera',
+            count: criticalCount,
+            icon: Icons.error_outline_rounded,
+            accentColor: Colors.red[600]!,
+            backgroundColor: const Color(0xFFFFF0F0),
+          ),
+          const SizedBox(height: 14),
+
+          // Bottom alert bar
+          GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AllStockScreen(),
+                ),
+              );
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.red[700]!, Colors.red[800]!],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_rounded,
+                    color: Colors.white.withValues(alpha: 0.9),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      alertText,
+                      style: AppTextStyles.labelSemiBold.copyWith(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: Colors.white.withValues(alpha: 0.7),
+                    size: 14,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStockStatusRow({
+    required String label,
+    required String subtitle,
+    required int count,
+    required IconData icon,
+    required Color accentColor,
+    required Color backgroundColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accentColor.withValues(alpha: 0.12)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: accentColor, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppTextStyles.labelSemiBold.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: accentColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontSize: 12,
+                    color: const Color(0xFF6B5559),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '$count',
+            style: AppTextStyles.heading1.copyWith(
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
+              color: accentColor,
             ),
           ),
         ],

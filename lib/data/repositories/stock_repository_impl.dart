@@ -66,8 +66,14 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<StockItem> createStockItem(StockItem stockItem) async {
     try {
-      // Implementation for creating stock item
-      throw UnimplementedError('createStockItem not yet implemented');
+      final namaBahan = _mapNameToBahan(stockItem.name);
+      final response = await _stockService.ensureStockExists(
+        namaBahan,
+        initialQuantity: stockItem.currentQuantity,
+        unit: stockItem.unit.displayName,
+        category: stockItem.category,
+      );
+      return _mapToStockItem(response);
     } catch (e) {
       throw Exception('Gagal membuat stok: ${e.toString()}');
     }
@@ -77,6 +83,11 @@ class StockRepositoryImpl implements StockRepository {
   Future<StockItem> updateStockItem(StockItem stockItem) async {
     try {
       final namaBahan = _mapNameToBahan(stockItem.name);
+      await _stockService.updateStockMetadata(
+        namaBahan,
+        unit: stockItem.unit.displayName,
+        category: stockItem.category,
+      );
       final response = await _stockService.updateStockQuantity(
         namaBahan,
         stockItem.currentQuantity,
@@ -90,8 +101,9 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<void> deleteStockItem(String id) async {
     try {
-      // Implementation for deleting stock item
-      throw UnimplementedError('deleteStockItem not yet implemented');
+      final stock = await getStockItemById(id);
+      final namaBahan = _mapNameToBahan(stock.name);
+      await _stockService.deleteStockByBahan(namaBahan);
     } catch (e) {
       throw Exception('Gagal menghapus stok: ${e.toString()}');
     }
@@ -100,7 +112,7 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<RestockHistory> addRestock(RestockHistory restock) async {
     try {
-      final stock = await getStockItemById(restock.stockItemId);
+      final stock = await _resolveRestockStockItem(restock);
       final namaBahan = _mapNameToBahan(stock.name);
 
       final response = await _restockService.addRestock(
@@ -122,6 +134,31 @@ class StockRepositoryImpl implements StockRepository {
       );
     } catch (e) {
       throw Exception('Gagal menambah restock: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<RestockHistory> updateRestock(RestockHistory restock) async {
+    try {
+      final response = await _restockService.updateRestock(
+        restockId: int.parse(restock.id),
+        jumlahTambah: restock.quantity,
+      );
+      final stockMetadata = await _stockService.getStockByBahan(
+        response['nama_bahan'] as String,
+      );
+      return _mapToRestockHistory(response, restock.stockItemId, stockMetadata);
+    } catch (e) {
+      throw Exception('Gagal mengedit restock: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> deleteRestock(String restockId) async {
+    try {
+      await _restockService.deleteRestock(restockId: int.parse(restockId));
+    } catch (e) {
+      throw Exception('Gagal menghapus restock: ${e.toString()}');
     }
   }
 
@@ -156,6 +193,17 @@ class StockRepositoryImpl implements StockRepository {
   }
 
   @override
+  Future<void> deleteDamagedStock(String damagedStockId) async {
+    try {
+      await _damagedStockService.deleteDamagedStockLog(
+        damagedId: int.parse(damagedStockId),
+      );
+    } catch (e) {
+      throw Exception('Gagal menghapus riwayat stok rusak: ${e.toString()}');
+    }
+  }
+
+  @override
   Future<List<RestockHistory>> getRestockHistory({
     DateTime? startDate,
     DateTime? endDate,
@@ -177,9 +225,15 @@ class StockRepositoryImpl implements StockRepository {
         response = await _restockService.getAllRestockLogs();
       }
 
-      return response
-          .map((json) => _mapToRestockHistory(json, stockItemId))
-          .toList();
+      final stocks = await _stockService.getAllStocks();
+      final stockByName = {
+        for (final stock in stocks) stock['nama_bahan'] as String: stock,
+      };
+
+      return response.map((json) {
+        final namaBahan = json['nama_bahan'] as String;
+        return _mapToRestockHistory(json, stockItemId, stockByName[namaBahan]);
+      }).toList();
     } catch (e) {
       throw Exception('Gagal mengambil riwayat restock: ${e.toString()}');
     }
@@ -200,7 +254,15 @@ class StockRepositoryImpl implements StockRepository {
               )
               : await _damagedStockService.getAllDamagedStockLogs();
 
-      final reports = response.map(_mapToDamagedStock).toList();
+      final stocks = await _stockService.getAllStocks();
+      final stockByName = {
+        for (final stock in stocks) stock['nama_bahan'] as String: stock,
+      };
+      final reports =
+          response.map((json) {
+            final namaBahan = json['nama_bahan'] as String;
+            return _mapToDamagedStock(json, stockByName[namaBahan]);
+          }).toList();
       if (category == null) return reports;
 
       return reports.where((report) => report.category == category).toList();
@@ -220,9 +282,27 @@ class StockRepositoryImpl implements StockRepository {
   }
 
   // Helper methods
+  Future<StockItem> _resolveRestockStockItem(RestockHistory restock) async {
+    final stockId = int.tryParse(restock.stockItemId);
+    if (stockId != null && stockId > 0) {
+      final response = await _stockService.getStockById(stockId);
+      if (response != null) return _mapToStockItem(response);
+    }
+
+    final namaBahan = _mapNameToBahan(restock.stockItemName);
+    final response = await _stockService.ensureStockExists(
+      namaBahan,
+      unit: restock.unit.displayName,
+    );
+    return _mapToStockItem(response);
+  }
+
   StockItem _mapToStockItem(Map<String, dynamic> json) {
     final namaBahan = json['nama_bahan'] as String;
     final jumlah = json['jumlah'] as int;
+    final unit =
+        _stockUnitFromDb(json['satuan']?.toString()) ??
+        _inferStockUnit(namaBahan);
 
     return StockItem(
       id: json['id'].toString(),
@@ -230,8 +310,8 @@ class StockRepositoryImpl implements StockRepository {
       currentQuantity: jumlah,
       minThreshold: 20,
       maxThreshold: 50,
-      unit: StockUnit.pack,
-      category: 'Bahan Baku',
+      unit: unit,
+      category: json['kategori']?.toString() ?? _inferStockCategory(namaBahan),
       lastRestockDate:
           json['updated_at'] != null
               ? DateTime.parse(json['updated_at'] as String)
@@ -250,15 +330,19 @@ class StockRepositoryImpl implements StockRepository {
   RestockHistory _mapToRestockHistory(
     Map<String, dynamic> json,
     String? stockId,
+    Map<String, dynamic>? stockMetadata,
   ) {
     final users = json['users'] as Map<String, dynamic>?;
+    final namaBahan = json['nama_bahan'] as String;
 
     return RestockHistory(
       id: json['id'].toString(),
-      stockItemId: stockId ?? json['nama_bahan'].toString(),
-      stockItemName: _formatBahanName(json['nama_bahan'] as String),
+      stockItemId: stockId ?? namaBahan,
+      stockItemName: _formatBahanName(namaBahan),
       quantity: json['jumlah_tambah'] as int,
-      unit: StockUnit.pack,
+      unit:
+          _stockUnitFromDb(stockMetadata?['satuan']?.toString()) ??
+          _inferStockUnit(namaBahan),
       restockDate: DateTime.parse(json['created_at'] as String),
       recordedBy: json['user_id'].toString(),
       recordedByName:
@@ -269,7 +353,10 @@ class StockRepositoryImpl implements StockRepository {
     );
   }
 
-  DamagedStock _mapToDamagedStock(Map<String, dynamic> json) {
+  DamagedStock _mapToDamagedStock(
+    Map<String, dynamic> json,
+    Map<String, dynamic>? stockMetadata,
+  ) {
     final users = json['users'] as Map<String, dynamic>?;
     final notes = json['keterangan']?.toString();
     final namaBahan = json['nama_bahan'] as String;
@@ -279,7 +366,9 @@ class StockRepositoryImpl implements StockRepository {
       stockItemId: namaBahan,
       stockItemName: _formatBahanName(namaBahan),
       quantity: json['jumlah_rusak'] as int,
-      unit: StockUnit.pack,
+      unit:
+          _stockUnitFromDb(stockMetadata?['satuan']?.toString()) ??
+          _inferStockUnit(namaBahan),
       category: _mapDamageCategory(notes),
       reportDate: DateTime.parse(json['created_at'] as String),
       reportedBy: json['user_id'].toString(),
@@ -329,12 +418,13 @@ class StockRepositoryImpl implements StockRepository {
       case 'lumpia':
         return 'Lumpia';
       default:
-        return namaBahan;
+        return _titleCaseWords(namaBahan.replaceAll('_', ' '));
     }
   }
 
   String _mapNameToBahan(String name) {
-    switch (name) {
+    final normalizedName = name.trim();
+    switch (normalizedName) {
       case 'Ayam Original':
         return 'ayam_ori';
       case 'Ayam Udang':
@@ -348,7 +438,192 @@ class StockRepositoryImpl implements StockRepository {
       case 'Lumpia':
         return 'lumpia';
       default:
-        return name.toLowerCase().replaceAll(' ', '_');
+        return normalizedName
+            .toLowerCase()
+            .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+            .replaceAll(RegExp(r'_+'), '_')
+            .replaceAll(RegExp(r'^_|_$'), '');
     }
+  }
+
+  String _inferStockCategory(String namaBahan) {
+    final value = namaBahan.toLowerCase().replaceAll('_', ' ');
+
+    // Food / ingredient keywords → Makanan
+    const makananKeywords = [
+      'ayam',
+      'udang',
+      'smokebeef',
+      'smoke beef',
+      'keju',
+      'nori',
+      'lumpia',
+      'tepung',
+      'gula',
+      'garam',
+      'saus',
+      'sambal',
+      'minyak',
+      'mentega',
+      'bumbu',
+      'rempah',
+      'bawang',
+      'cabai',
+      'lada',
+      'kecap',
+      'mayones',
+      'mayo',
+      'daging',
+      'ikan',
+      'sayur',
+      'telur',
+      'susu',
+      'cream',
+      'krim',
+      'tomat',
+      'wortel',
+      'kentang',
+    ];
+
+    if (makananKeywords.any((keyword) => value.contains(keyword))) {
+      return 'Dimsum';
+    }
+
+    // Operational / supply keywords → Barang
+    const barangKeywords = [
+      'sumpit',
+      'sendok',
+      'garpu',
+      'sedotan',
+      'cup',
+      'gelas',
+      'mika',
+      'box',
+      'dus',
+      'kotak',
+      'paper bag',
+      'kantong',
+      'plastik',
+      'tisu',
+      'tissue',
+      'stiker',
+      'label',
+      'piring',
+      'mangkuk',
+      'tutup',
+      'kertas',
+      'napkin',
+      'sarung tangan',
+      'aluminium',
+      'wrap',
+      'foil',
+    ];
+
+    if (barangKeywords.any((keyword) => value.contains(keyword))) {
+      return 'Barang';
+    }
+
+    // Default: classify original 6 bahan as Makanan, others as Barang
+    const originalBahan = [
+      'ayam_ori',
+      'ayam_udang',
+      'smokebeef',
+      'keju',
+      'nori',
+      'lumpia',
+    ];
+    if (originalBahan.contains(namaBahan)) {
+      return 'Dimsum';
+    }
+
+    return 'Barang';
+  }
+
+  StockUnit? _stockUnitFromDb(String? value) {
+    switch (value?.toLowerCase()) {
+      case 'kg':
+        return StockUnit.kg;
+      case 'pcs':
+        return StockUnit.pcs;
+      case 'liter':
+        return StockUnit.liter;
+      case 'botol':
+        return StockUnit.botol;
+      case 'porsi':
+        return StockUnit.porsi;
+      case 'pack':
+        return StockUnit.pack;
+      default:
+        return null;
+    }
+  }
+
+  StockUnit _inferStockUnit(String namaBahan) {
+    final value = namaBahan.toLowerCase().replaceAll('_', ' ');
+
+    const porsiKeywords = [
+      'ayam ori',
+      'ayam original',
+      'ayam udang',
+      'smokebeef',
+      'smoke beef',
+      'keju',
+      'nori',
+      'lumpia',
+    ];
+    if (porsiKeywords.any((keyword) => value.contains(keyword))) {
+      return StockUnit.porsi;
+    }
+
+    final pcsKeywords = [
+      'sumpit',
+      'sendok',
+      'garpu',
+      'sedotan',
+      'cup',
+      'gelas',
+      'mika',
+      'box',
+      'dus',
+      'kotak',
+      'paper bag',
+      'kantong',
+      'plastik',
+      'tisu',
+      'tissue',
+      'stiker',
+      'label',
+      'piring',
+      'mangkuk',
+      'tutup',
+    ];
+    if (pcsKeywords.any((keyword) => value.contains(keyword))) {
+      return StockUnit.pcs;
+    }
+
+    final bottleKeywords = ['saus', 'sambal', 'botol', 'minyak'];
+    if (bottleKeywords.any((keyword) => value.contains(keyword))) {
+      return StockUnit.botol;
+    }
+
+    final literKeywords = ['liter', 'kuah', 'air'];
+    if (literKeywords.any((keyword) => value.contains(keyword))) {
+      return StockUnit.liter;
+    }
+
+    final kgKeywords = ['kg', 'tepung', 'gula', 'garam'];
+    if (kgKeywords.any((keyword) => value.contains(keyword))) {
+      return StockUnit.kg;
+    }
+
+    return StockUnit.pcs;
+  }
+
+  String _titleCaseWords(String value) {
+    return value
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+        .join(' ');
   }
 }

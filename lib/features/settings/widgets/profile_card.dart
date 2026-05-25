@@ -45,30 +45,15 @@ class ProfileCard extends StatelessWidget {
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: AppColors.avatarBackground,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: AppColors.primary, width: 3),
             ),
-            child:
-                avatarUrl != null
-                    ? ClipOval(
-                      child: Image.network(
-                        avatarUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.person,
-                            size: 40,
-                            color: AppColors.textTertiary,
-                          );
-                        },
-                      ),
-                    )
-                    : const Icon(
-                      Icons.person,
-                      size: 40,
-                      color: AppColors.textTertiary,
-                    ),
+            child: ClipOval(
+              child: Image.asset(
+                'assets/images/image-profile.png',
+                fit: BoxFit.cover,
+              ),
+            ),
           ),
 
           const SizedBox(height: AppDimensions.spacing12),

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/utils/dialog_utils.dart';
+import '../../../../data/services/app_notification_service.dart';
 import '../../../../models/stock_model.dart';
 import '../../../../providers/stock_provider.dart';
 import '../../../../providers/auth_provider.dart';
@@ -32,6 +34,12 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
   final Map<String, TextEditingController> _quantityControllers = {};
   final Map<String, TextEditingController> _notesControllers = {};
   RealtimeChannel? _restockChannel;
+
+  // Filter tanggal untuk riwayat restock
+  DateTime? _selectedFilterDate;
+  bool _isSelectingRestockHistory = false;
+  bool _isDeletingRestockHistory = false;
+  final Set<String> _selectedRestockIds = {};
 
   static const Color _primaryRed = Color(0xFFB71C1C);
 
@@ -78,6 +86,17 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                 ref.invalidate(allStockItemsProvider);
               },
             )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'stok_bahan',
+              callback: (_) {
+                if (!mounted) return;
+                ref.invalidate(allStockItemsProvider);
+                ref.invalidate(criticalStockItemsProvider);
+                ref.invalidate(lowStockItemsProvider);
+              },
+            )
             .subscribe();
   }
 
@@ -98,7 +117,13 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
   }
 
   void _switchTab(int index) {
-    setState(() => _activeTab = index);
+    setState(() {
+      _activeTab = index;
+      if (index != 1) {
+        _isSelectingRestockHistory = false;
+        _selectedRestockIds.clear();
+      }
+    });
     _tabController.animateTo(index);
   }
 
@@ -341,6 +366,26 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
       ref.invalidate(allStockItemsProvider);
       ref.invalidate(restockHistoryProvider);
 
+      // Create notification for each restocked item
+      for (final item in itemsToRestock) {
+        final stockItemId = item['stockItemId'] as String;
+        final quantity = item['quantity'] as int;
+        final stockItem = allStockItems.firstWhere((s) => s.id == stockItemId);
+        await AppNotificationService().createNotification(
+          type: 'restock',
+          title: 'Restock Berhasil',
+          message:
+              '${stockItem.name} +$quantity ${stockItem.unit.displayName} dicatat oleh ${currentUser.namaLengkap}.',
+          sourceTable: 'restock_log',
+          sourceId: stockItemId,
+        );
+      }
+
+      // Auto-switch to Riwayat tab so user sees the new entry
+      if (mounted) {
+        _switchTab(1);
+      }
+
       // Show success dialog
       if (!mounted) return;
       await showDialog(
@@ -520,18 +565,424 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder:
-          (context) => _AddNewStockModal(
-            onAdd: (stockName, quantity, unit, notes) {
-              // Handle adding new stock item to restock list
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('$stockName ditambahkan ke daftar restock'),
-                  backgroundColor: _primaryRed,
-                ),
-              );
+          (sheetContext) => _AddNewStockModal(
+            onAdd: (stockName, quantity, unit, category, notes) async {
+              // Actually save the restock to database
+              try {
+                final currentUser = ref.read(currentUserProvider);
+                if (currentUser == null) {
+                  throw Exception('User tidak ditemukan');
+                }
+
+                final stockRepository = ref.read(stockRepositoryProvider);
+
+                // Map unit string to StockUnit
+                StockUnit stockUnit;
+                switch (unit.toLowerCase()) {
+                  case 'kg':
+                    stockUnit = StockUnit.kg;
+                    break;
+                  case 'liter':
+                    stockUnit = StockUnit.liter;
+                    break;
+                  case 'botol':
+                    stockUnit = StockUnit.botol;
+                    break;
+                  case 'porsi':
+                    stockUnit = StockUnit.porsi;
+                    break;
+                  case 'pack':
+                    stockUnit = StockUnit.pack;
+                    break;
+                  case 'pcs':
+                    stockUnit = StockUnit.pcs;
+                    break;
+                  default:
+                    stockUnit = StockUnit.porsi;
+                }
+
+                // Try to find existing stock item by name
+                final allStockItems = await ref.read(
+                  allStockItemsProvider.future,
+                );
+                final existingItem =
+                    allStockItems
+                        .where(
+                          (s) =>
+                              s.name.toLowerCase() == stockName.toLowerCase(),
+                        )
+                        .toList();
+
+                String stockItemId;
+                String stockItemName;
+
+                if (existingItem.isNotEmpty) {
+                  stockItemId = existingItem.first.id;
+                  stockItemName = existingItem.first.name;
+                } else {
+                  final createdStock = await stockRepository.createStockItem(
+                    StockItem(
+                      id: '0',
+                      name: stockName,
+                      currentQuantity: 0,
+                      minThreshold: 20,
+                      maxThreshold: 50,
+                      unit: stockUnit,
+                      category: category,
+                    ),
+                  );
+                  stockItemId = createdStock.id;
+                  stockItemName = createdStock.name;
+                }
+
+                final restock = RestockHistory(
+                  id: '',
+                  stockItemId: stockItemId,
+                  stockItemName: stockItemName,
+                  quantity: quantity,
+                  unit: stockUnit,
+                  restockDate: DateTime.now(),
+                  recordedBy: currentUser.id,
+                  recordedByName: currentUser.namaLengkap,
+                  notes: notes,
+                );
+
+                await stockRepository.addRestock(restock);
+
+                // Create notification
+                await AppNotificationService().createNotification(
+                  type: 'restock',
+                  title: 'Restock Berhasil',
+                  message:
+                      '$stockName +$quantity $unit dicatat oleh ${currentUser.namaLengkap}.',
+                  sourceTable: 'restock_log',
+                );
+
+                // Refresh providers
+                ref.invalidate(allStockItemsProvider);
+                ref.invalidate(restockHistoryProvider);
+
+                // Auto-switch to Riwayat tab
+                if (mounted) {
+                  _switchTab(1);
+                  await AppDialogs.showStatusDialog(
+                    context,
+                    isSuccess: true,
+                    title: 'Berhasil',
+                    message: '$stockName berhasil ditambahkan ke stok.',
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  await AppDialogs.showStatusDialog(
+                    context,
+                    isSuccess: false,
+                    title: 'Gagal Menambah',
+                    message: 'Gagal menambah: ${e.toString()}',
+                  );
+                }
+              }
             },
           ),
     );
+  }
+
+  /// Confirm and delete a stock item from the Input Restock tab
+  Future<void> _confirmDeleteStockItem(StockItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20.r),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(24.w),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Warning Icon
+                  Container(
+                    padding: EdgeInsets.all(16.w),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFEBEE),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.delete_forever_rounded,
+                      color: _primaryRed,
+                      size: 40.sp,
+                    ),
+                  ),
+                  SizedBox(height: 20.h),
+                  Text(
+                    'Hapus Stok?',
+                    style: GoogleFonts.lexend(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF201A1A),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 8.h),
+                  Text(
+                    'Stok "${item.name}" akan dihapus permanen dari daftar.\nSisa: ${item.currentQuantity} ${item.unit.displayName}',
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      color: const Color(0xFF534341),
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 24.h),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.symmetric(vertical: 14.h),
+                            side: BorderSide(
+                              color: Colors.grey[300]!,
+                              width: 1.5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Batal',
+                            style: GoogleFonts.lexend(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF534341),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 12.w),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _primaryRed,
+                            foregroundColor: Colors.white,
+                            padding: EdgeInsets.symmetric(vertical: 14.h),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Hapus',
+                            style: GoogleFonts.lexend(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final repository = ref.read(stockRepositoryProvider);
+      await repository.deleteStockItem(item.id);
+
+      // Clean up controller
+      _quantityControllers[item.id]?.dispose();
+      _quantityControllers.remove(item.id);
+      _notesControllers[item.id]?.dispose();
+      _notesControllers.remove(item.id);
+
+      // Refresh providers
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(criticalStockItemsProvider);
+      ref.invalidate(lowStockItemsProvider);
+
+      if (mounted) {
+        await AppDialogs.showStatusDialog(
+          context,
+          isSuccess: true,
+          title: 'Berhasil',
+          message: '${item.name} berhasil dihapus.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        await AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Gagal Menghapus',
+          message: 'Gagal menghapus: ${e.toString()}',
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteRestockHistories(
+    List<RestockHistory> items, {
+    required bool isFilteredDelete,
+  }) async {
+    if (items.isEmpty || _isDeletingRestockHistory) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20.r),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(24.w),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Warning Icon
+                  Container(
+                    padding: EdgeInsets.all(16.w),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFEBEE),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.delete_forever_rounded,
+                      color: _primaryRed,
+                      size: 40.sp,
+                    ),
+                  ),
+                  SizedBox(height: 20.h),
+                  Text(
+                    items.length == 1
+                        ? 'Hapus Riwayat Restock?'
+                        : 'Hapus ${items.length} Riwayat Restock?',
+                    style: GoogleFonts.lexend(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF201A1A),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 8.h),
+                  Text(
+                    items.length == 1
+                        ? '${items.first.stockItemName} +${items.first.quantity} ${items.first.unit.displayName}\nHanya riwayat yang dihapus. Stok tidak berubah.'
+                        : isFilteredDelete
+                        ? 'Semua riwayat yang sedang tampil setelah filter akan dihapus. Stok bahan tidak akan berubah.'
+                        : 'Riwayat yang dipilih akan dihapus. Stok bahan tidak akan berubah.',
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      color: const Color(0xFF534341),
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 24.h),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.symmetric(vertical: 14.h),
+                            side: BorderSide(
+                              color: Colors.grey[300]!,
+                              width: 1.5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Batal',
+                            style: GoogleFonts.lexend(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF534341),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 12.w),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _primaryRed,
+                            foregroundColor: Colors.white,
+                            padding: EdgeInsets.symmetric(vertical: 14.h),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Hapus',
+                            style: GoogleFonts.lexend(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() => _isDeletingRestockHistory = true);
+    try {
+      final repository = ref.read(stockRepositoryProvider);
+      for (final item in items) {
+        await repository.deleteRestock(item.id);
+      }
+
+      ref.invalidate(restockHistoryProvider);
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(criticalStockItemsProvider);
+      ref.invalidate(lowStockItemsProvider);
+
+      if (mounted) {
+        setState(() {
+          _isDeletingRestockHistory = false;
+          _isSelectingRestockHistory = false;
+          _selectedRestockIds.clear();
+        });
+        await AppDialogs.showStatusDialog(
+          context,
+          isSuccess: true,
+          title: 'Berhasil',
+          message:
+              items.length == 1
+                  ? 'Riwayat restock berhasil dihapus.'
+                  : '${items.length} riwayat restock berhasil dihapus.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isDeletingRestockHistory = false);
+        await AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Gagal Menghapus',
+          message: 'Gagal menghapus restock: ${e.toString()}',
+        );
+      }
+    }
   }
 
   @override
@@ -649,37 +1100,61 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
           );
         }
 
+        // Group stock items by category
+        final Map<String, List<StockItem>> grouped = {};
+        for (final item in stockItems) {
+          final cat = item.category ?? 'Lainnya';
+          grouped.putIfAbsent(cat, () => []).add(item);
+        }
+
+        // Define category display order & styling
+        final categoryOrder = ['Dimsum', 'Barang', 'Lainnya'];
+        final sortedCategories =
+            grouped.keys.toList()..sort((a, b) {
+              final ia = categoryOrder.indexOf(a);
+              final ib = categoryOrder.indexOf(b);
+              return (ia == -1 ? 99 : ia).compareTo(ib == -1 ? 99 : ib);
+            });
+
         return Column(
           children: [
             // List items (scrollable)
             Expanded(
-              child: ListView.builder(
+              child: ListView(
                 controller: _scrollController,
                 padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 16.h),
-                itemCount: stockItems.length,
-                itemBuilder: (context, index) {
-                  final item = stockItems[index];
-
-                  // Initialize quantity controller if not exists
-                  _quantityControllers.putIfAbsent(
-                    item.id,
-                    () => TextEditingController(text: '0'),
-                  );
-
-                  final quantity =
-                      int.tryParse(
-                        _quantityControllers[item.id]?.text ?? '0',
-                      ) ??
-                      0;
-
-                  // Initialize notes controller if not exists
-                  _notesControllers.putIfAbsent(
-                    item.id,
-                    () => TextEditingController(),
-                  );
-
-                  return _buildStockItemCard(item, quantity);
-                },
+                children: [
+                  for (final category in sortedCategories) ...[
+                    // Category section header
+                    _buildCategorySectionHeader(
+                      category,
+                      grouped[category]!.length,
+                    ),
+                    SizedBox(height: 10.h),
+                    // Items in this category
+                    for (final item in grouped[category]!) ...[
+                      Builder(
+                        builder: (context) {
+                          _quantityControllers.putIfAbsent(
+                            item.id,
+                            () => TextEditingController(text: '0'),
+                          );
+                          final quantity =
+                              int.tryParse(
+                                _quantityControllers[item.id]?.text ?? '0',
+                              ) ??
+                              0;
+                          _notesControllers.putIfAbsent(
+                            item.id,
+                            () => TextEditingController(),
+                          );
+                          return _buildStockItemCard(item, quantity);
+                        },
+                      ),
+                    ],
+                    SizedBox(height: 16.h),
+                  ],
+                ],
               ),
             ),
             // Bottom button (hides on scroll down, shows on scroll up)
@@ -730,6 +1205,37 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
               style: GoogleFonts.lexend(color: Colors.red),
             ),
           ),
+    );
+  }
+
+  Widget _buildCategorySectionHeader(String category, int count) {
+    return Row(
+      children: [
+        Text(
+          'Stok - $category',
+          style: GoogleFonts.lexend(
+            fontSize: 18.sp,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF1E1E1E),
+          ),
+        ),
+        SizedBox(width: 8.w),
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFE5E5),
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+          child: Text(
+            '$count Item',
+            style: GoogleFonts.lexend(
+              fontSize: 10.sp,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFFE53935),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -811,18 +1317,40 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                       width: 48.w,
                       height: 44.h,
                       color:
-                          quantity > 0
-                              ? const Color(0xFFFFF0F1)
-                              : Colors.transparent,
+                          quantity > 0 ? const Color(0xFFFFF0F1) : Colors.white,
                       alignment: Alignment.center,
-                      child: Text(
-                        controller.text.isEmpty ? '0' : controller.text,
+                      child: TextField(
+                        controller: controller,
+                        keyboardType: TextInputType.number,
                         textAlign: TextAlign.center,
                         style: GoogleFonts.lexend(
                           fontSize: 15.sp,
                           fontWeight: FontWeight.w700,
                           color: _primaryRed,
                         ),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onChanged: (value) {
+                          if (value.startsWith('0') && value.length > 1) {
+                            controller.text = int.parse(value).toString();
+                            controller.selection = TextSelection.fromPosition(
+                              TextPosition(offset: controller.text.length),
+                            );
+                          }
+                          if (value.isEmpty) {
+                            controller.text = '0';
+                            controller.selection = TextSelection.fromPosition(
+                              const TextPosition(offset: 1),
+                            );
+                          }
+                          setState(() {});
+                        },
                       ),
                     ),
 
@@ -854,10 +1382,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
 
               // Delete Button
               GestureDetector(
-                onTap: () {
-                  controller.text = '0';
-                  setState(() {});
-                },
+                onTap: () => _confirmDeleteStockItem(item),
                 child: Icon(
                   Icons.delete_outline,
                   color: Colors.black87,
@@ -867,6 +1392,159 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDateFilterButton() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_selectedFilterDate != null)
+          InkWell(
+            onTap: () {
+              setState(() {
+                _selectedFilterDate = null;
+                _isSelectingRestockHistory = false;
+                _selectedRestockIds.clear();
+              });
+            },
+            borderRadius: BorderRadius.circular(20.r),
+            child: Container(
+              margin: EdgeInsets.only(right: 8.w),
+              padding: EdgeInsets.all(8.w),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFEBEE),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.close_rounded, size: 16.sp, color: _primaryRed),
+            ),
+          ),
+        InkWell(
+          onTap: () async {
+            final selected = await showDatePicker(
+              context: context,
+              initialDate: _selectedFilterDate ?? DateTime.now(),
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now(),
+              builder: (context, child) {
+                return Theme(
+                  data: Theme.of(context).copyWith(
+                    colorScheme: const ColorScheme.light(
+                      primary: _primaryRed,
+                      onPrimary: Colors.white,
+                      onSurface: Colors.black,
+                    ),
+                  ),
+                  child: child!,
+                );
+              },
+            );
+            if (selected != null) {
+              setState(() {
+                _selectedFilterDate = selected;
+                _isSelectingRestockHistory = false;
+                _selectedRestockIds.clear();
+              });
+            }
+          },
+          borderRadius: BorderRadius.circular(20.r),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+            decoration: BoxDecoration(
+              color:
+                  _selectedFilterDate != null
+                      ? const Color(0xFFFFEBEE)
+                      : Colors.white,
+              border: Border.all(
+                color:
+                    _selectedFilterDate != null
+                        ? _primaryRed
+                        : Colors.grey[300]!,
+              ),
+              borderRadius: BorderRadius.circular(20.r),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 14.sp,
+                  color:
+                      _selectedFilterDate != null
+                          ? _primaryRed
+                          : Colors.grey[700],
+                ),
+                SizedBox(width: 8.w),
+                Text(
+                  _selectedFilterDate != null
+                      ? '${_selectedFilterDate!.day}/${_selectedFilterDate!.month}/${_selectedFilterDate!.year}'
+                      : 'Filter Tanggal',
+                  style: GoogleFonts.lexend(
+                    fontSize: 12.sp,
+                    fontWeight:
+                        _selectedFilterDate != null
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                    color:
+                        _selectedFilterDate != null
+                            ? _primaryRed
+                            : Colors.grey[700],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHistoryActionChip({
+    required String label,
+    required IconData icon,
+    required VoidCallback? onTap,
+    bool isDanger = false,
+  }) {
+    final isDisabled = onTap == null;
+    final color = isDanger ? _primaryRed : const Color(0xFF534341);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20.r),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: isDanger ? const Color(0xFFFFEBEE) : Colors.white,
+          borderRadius: BorderRadius.circular(20.r),
+          border: Border.all(
+            color:
+                isDisabled
+                    ? Colors.grey[300]!
+                    : isDanger
+                    ? const Color(0xFFFFCDD2)
+                    : Colors.grey[300]!,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15.sp,
+              color: isDisabled ? Colors.grey[400] : color,
+            ),
+            SizedBox(width: 6.w),
+            Text(
+              label,
+              style: GoogleFonts.lexend(
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w600,
+                color: isDisabled ? Colors.grey[400] : color,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -895,103 +1573,306 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
           );
         }
 
-        return ListView.builder(
-          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
-          itemCount: history.length,
-          itemBuilder: (context, index) {
-            final item = history[index];
-            return Container(
-              margin: EdgeInsets.only(bottom: 12.h),
-              padding: EdgeInsets.all(14.w),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
+        // Filter data berdasarkan tanggal yang dipilih
+        final filteredHistory =
+            _selectedFilterDate == null
+                ? history
+                : history.where((item) {
+                  return item.restockDate.year == _selectedFilterDate!.year &&
+                      item.restockDate.month == _selectedFilterDate!.month &&
+                      item.restockDate.day == _selectedFilterDate!.day;
+                }).toList();
+        final selectedFilteredHistory =
+            filteredHistory
+                .where((item) => _selectedRestockIds.contains(item.id))
+                .toList();
+        final isAllFilteredSelected =
+            filteredHistory.isNotEmpty &&
+            selectedFilteredHistory.length == filteredHistory.length;
+
+        return Column(
+          children: [
+            // Filter Header
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: EdgeInsets.all(8.w),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFEBEE),
-                          borderRadius: BorderRadius.circular(8.r),
-                        ),
-                        child: Icon(
-                          Icons.add_circle_outline,
-                          color: _primaryRed,
-                          size: 20.sp,
+                      Text(
+                        'Riwayat',
+                        style: GoogleFonts.lexend(
+                          fontSize: 16.sp,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF201A1A),
                         ),
                       ),
-                      SizedBox(width: 12.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.stockItemName,
-                              style: GoogleFonts.lexend(
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF201A1A),
+                      _buildDateFilterButton(),
+                    ],
+                  ),
+                  SizedBox(height: 10.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 8.h,
+                    children:
+                        _isSelectingRestockHistory
+                            ? [
+                              _buildHistoryActionChip(
+                                label: 'Batal',
+                                icon: Icons.close_rounded,
+                                onTap:
+                                    _isDeletingRestockHistory
+                                        ? null
+                                        : () {
+                                          setState(() {
+                                            _isSelectingRestockHistory = false;
+                                            _selectedRestockIds.clear();
+                                          });
+                                        },
                               ),
+                              _buildHistoryActionChip(
+                                label:
+                                    isAllFilteredSelected
+                                        ? 'Kosongkan'
+                                        : 'Pilih Semua',
+                                icon:
+                                    isAllFilteredSelected
+                                        ? Icons.check_box_outline_blank
+                                        : Icons.select_all_rounded,
+                                onTap:
+                                    _isDeletingRestockHistory ||
+                                            filteredHistory.isEmpty
+                                        ? null
+                                        : () {
+                                          setState(() {
+                                            if (isAllFilteredSelected) {
+                                              for (final item
+                                                  in filteredHistory) {
+                                                _selectedRestockIds.remove(
+                                                  item.id,
+                                                );
+                                              }
+                                            } else {
+                                              _selectedRestockIds.addAll(
+                                                filteredHistory.map(
+                                                  (item) => item.id,
+                                                ),
+                                              );
+                                            }
+                                          });
+                                        },
+                              ),
+                              _buildHistoryActionChip(
+                                label:
+                                    selectedFilteredHistory.isEmpty
+                                        ? 'Hapus'
+                                        : 'Hapus (${selectedFilteredHistory.length})',
+                                icon: Icons.delete_outline,
+                                isDanger: true,
+                                onTap:
+                                    _isDeletingRestockHistory ||
+                                            selectedFilteredHistory.isEmpty
+                                        ? null
+                                        : () => _deleteRestockHistories(
+                                          selectedFilteredHistory,
+                                          isFilteredDelete: false,
+                                        ),
+                              ),
+                            ]
+                            : [
+                              _buildHistoryActionChip(
+                                label: 'Pilih',
+                                icon: Icons.checklist_rounded,
+                                onTap:
+                                    filteredHistory.isEmpty
+                                        ? null
+                                        : () {
+                                          setState(() {
+                                            _isSelectingRestockHistory = true;
+                                            _selectedRestockIds.clear();
+                                          });
+                                        },
+                              ),
+                              _buildHistoryActionChip(
+                                label:
+                                    _selectedFilterDate == null
+                                        ? 'Hapus Semua'
+                                        : 'Hapus Filter',
+                                icon: Icons.delete_sweep_outlined,
+                                isDanger: true,
+                                onTap:
+                                    filteredHistory.isEmpty ||
+                                            _isDeletingRestockHistory
+                                        ? null
+                                        : () => _deleteRestockHistories(
+                                          filteredHistory,
+                                          isFilteredDelete:
+                                              _selectedFilterDate != null,
+                                        ),
+                              ),
+                            ],
+                  ),
+                ],
+              ),
+            ),
+
+            // List View
+            Expanded(
+              child:
+                  filteredHistory.isEmpty
+                      ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.history,
+                              size: 56.sp,
+                              color: Colors.grey[400],
                             ),
-                            SizedBox(height: 2.h),
+                            SizedBox(height: 16.h),
                             Text(
-                              '+${item.quantity} ${item.unit.displayName}',
+                              _selectedFilterDate != null
+                                  ? 'Tidak ada riwayat restock di tanggal ini'
+                                  : 'Belum ada riwayat restock',
                               style: GoogleFonts.lexend(
-                                fontSize: 12.sp,
-                                color: _primaryRed,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 15.sp,
+                                color: Colors.grey[500],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            _formatDate(item.restockDate),
-                            style: GoogleFonts.lexend(
-                              fontSize: 11.sp,
-                              color: Colors.grey[600],
+                      )
+                      : ListView.builder(
+                        padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
+                        itemCount: filteredHistory.length,
+                        itemBuilder: (context, index) {
+                          final item = filteredHistory[index];
+                          return Container(
+                            margin: EdgeInsets.only(bottom: 12.h),
+                            padding: EdgeInsets.all(14.w),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12.r),
+                              border: Border.all(color: Colors.grey[200]!),
                             ),
-                          ),
-                          Text(
-                            _formatTime(item.restockDate),
-                            style: GoogleFonts.lexend(
-                              fontSize: 11.sp,
-                              color: Colors.grey[500],
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    if (_isSelectingRestockHistory) ...[
+                                      Checkbox(
+                                        value: _selectedRestockIds.contains(
+                                          item.id,
+                                        ),
+                                        activeColor: _primaryRed,
+                                        onChanged:
+                                            _isDeletingRestockHistory
+                                                ? null
+                                                : (checked) {
+                                                  setState(() {
+                                                    if (checked == true) {
+                                                      _selectedRestockIds.add(
+                                                        item.id,
+                                                      );
+                                                    } else {
+                                                      _selectedRestockIds
+                                                          .remove(item.id);
+                                                    }
+                                                  });
+                                                },
+                                      ),
+                                      SizedBox(width: 4.w),
+                                    ],
+                                    Container(
+                                      padding: EdgeInsets.all(8.w),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFEBEE),
+                                        borderRadius: BorderRadius.circular(
+                                          8.r,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.add_circle_outline,
+                                        color: _primaryRed,
+                                        size: 20.sp,
+                                      ),
+                                    ),
+                                    SizedBox(width: 12.w),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.stockItemName,
+                                            style: GoogleFonts.lexend(
+                                              fontSize: 14.sp,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF201A1A),
+                                            ),
+                                          ),
+                                          SizedBox(height: 2.h),
+                                          Text(
+                                            '+${item.quantity} ${item.unit.displayName}',
+                                            style: GoogleFonts.lexend(
+                                              fontSize: 12.sp,
+                                              color: _primaryRed,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(width: 8.w),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          _formatDate(item.restockDate),
+                                          style: GoogleFonts.lexend(
+                                            fontSize: 11.sp,
+                                            color: Colors.grey[600],
+                                          ),
+                                        ),
+                                        Text(
+                                          _formatTime(item.restockDate),
+                                          style: GoogleFonts.lexend(
+                                            fontSize: 11.sp,
+                                            color: Colors.grey[500],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                if (item.notes != null) ...[
+                                  SizedBox(height: 8.h),
+                                  Container(
+                                    padding: EdgeInsets.all(8.w),
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey[50],
+                                      borderRadius: BorderRadius.circular(6.r),
+                                    ),
+                                    child: Text(
+                                      item.notes!,
+                                      style: GoogleFonts.lexend(
+                                        fontSize: 11.sp,
+                                        color: Colors.grey[700],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    ],
-                  ),
-                  if (item.notes != null) ...[
-                    SizedBox(height: 8.h),
-                    Container(
-                      padding: EdgeInsets.all(8.w),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[50],
-                        borderRadius: BorderRadius.circular(6.r),
-                      ),
-                      child: Text(
-                        item.notes!,
-                        style: GoogleFonts.lexend(
-                          fontSize: 11.sp,
-                          color: Colors.grey[700],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
+            ),
+          ],
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -1030,7 +1911,13 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
 
 /// Modal untuk menambah stok baru
 class _AddNewStockModal extends StatefulWidget {
-  final Function(String stockName, int quantity, String unit, String? notes)
+  final Function(
+    String stockName,
+    int quantity,
+    String unit,
+    String category,
+    String? notes,
+  )
   onAdd;
 
   const _AddNewStockModal({required this.onAdd});
@@ -1047,6 +1934,7 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
   );
 
   String _selectedUnit = 'Porsi';
+  String _selectedCategory = 'Dimsum';
   bool _isCustomItem = false;
   String? _selectedMenuItem;
 
@@ -1060,6 +1948,9 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
     'Ayam Udang',
     'Smokebeef',
     'Lumpia',
+    'Sumpit',
+    'Kotak',
+    'Plastik',
   ];
 
   @override
@@ -1088,6 +1979,52 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
     return _selectedMenuItem != null && quantity > 0;
   }
 
+  String _suggestUnitForName(String name) {
+    final value = name.toLowerCase();
+    const porsiKeywords = [
+      'ayam original',
+      'ayam ori',
+      'ayam udang',
+      'smokebeef',
+      'smoke beef',
+      'keju',
+      'nori',
+      'lumpia',
+    ];
+    if (porsiKeywords.any((keyword) => value.contains(keyword))) {
+      return 'Porsi';
+    }
+
+    const pcsKeywords = [
+      'sumpit',
+      'sendok',
+      'garpu',
+      'sedotan',
+      'cup',
+      'gelas',
+      'mika',
+      'box',
+      'dus',
+      'kotak',
+      'kantong',
+      'plastik',
+      'tisu',
+      'tissue',
+      'stiker',
+      'label',
+      'piring',
+      'mangkuk',
+      'tutup',
+    ];
+    if (pcsKeywords.any((keyword) => value.contains(keyword))) return 'Pcs';
+    return 'Pcs';
+  }
+
+  String _suggestCategoryForName(String name) {
+    final unit = _suggestUnitForName(name);
+    return unit == 'Porsi' ? 'Dimsum' : 'Barang';
+  }
+
   void _handleAdd() {
     if (!_canAdd) return;
 
@@ -1095,7 +2032,7 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
         _isCustomItem ? _customItemController.text.trim() : _selectedMenuItem!;
     final quantity = int.tryParse(_quantityController.text) ?? 0;
 
-    widget.onAdd(stockName, quantity, _selectedUnit, null);
+    widget.onAdd(stockName, quantity, _selectedUnit, _selectedCategory, null);
     Navigator.pop(context);
   }
 
@@ -1234,6 +2171,12 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
                               setState(() {
                                 _selectedMenuItem = isSelected ? null : item;
                                 _isCustomItem = false;
+                                if (!isSelected) {
+                                  _selectedUnit = _suggestUnitForName(item);
+                                  _selectedCategory = _suggestCategoryForName(
+                                    item,
+                                  );
+                                }
                               });
                             },
                             child: Container(
@@ -1359,6 +2302,12 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
                     SizedBox(height: 12.h),
                     TextField(
                       controller: _customItemController,
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedUnit = _suggestUnitForName(value);
+                          _selectedCategory = _suggestCategoryForName(value);
+                        });
+                      },
                       decoration: InputDecoration(
                         hintText: 'Misal: Sumpit, Plastik Takeaway...',
                         hintStyle: GoogleFonts.lexend(
@@ -1489,79 +2438,8 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
                               padding: EdgeInsets.all(4.w),
                               child: Row(
                                 children: [
-                                  // Porsi Button
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          _selectedUnit = 'Porsi';
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 10.h,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              _selectedUnit == 'Porsi'
-                                                  ? Colors.white
-                                                  : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(
-                                            8.r,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'Porsi',
-                                          textAlign: TextAlign.center,
-                                          style: GoogleFonts.lexend(
-                                            fontSize: 13.sp,
-                                            fontWeight: FontWeight.w600,
-                                            color:
-                                                _selectedUnit == 'Porsi'
-                                                    ? _primaryRed
-                                                    : Colors.grey[600],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  // Pcs Button
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          _selectedUnit = 'Pcs';
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 10.h,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              _selectedUnit == 'Pcs'
-                                                  ? Colors.white
-                                                  : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(
-                                            8.r,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'Pcs',
-                                          textAlign: TextAlign.center,
-                                          style: GoogleFonts.lexend(
-                                            fontSize: 13.sp,
-                                            fontWeight: FontWeight.w600,
-                                            color:
-                                                _selectedUnit == 'Pcs'
-                                                    ? Colors.grey[700]
-                                                    : Colors.grey[600],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                                  _buildUnitOption('Porsi'),
+                                  _buildUnitOption('Pcs'),
                                 ],
                               ),
                             ),
@@ -1569,6 +2447,31 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
                         ),
                       ),
                     ],
+                  ),
+
+                  SizedBox(height: 16.h),
+
+                  Text(
+                    'Kategori',
+                    style: GoogleFonts.lexend(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF201A1A),
+                    ),
+                  ),
+                  SizedBox(height: 8.h),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.grey[200],
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    padding: EdgeInsets.all(4.w),
+                    child: Row(
+                      children: [
+                        _buildCategoryOption('Dimsum'),
+                        _buildCategoryOption('Barang'),
+                      ],
+                    ),
                   ),
 
                   SizedBox(height: 16.h),
@@ -1636,6 +2539,66 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUnitOption(String label) {
+    final isSelected = _selectedUnit == label;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedUnit = label;
+          });
+        },
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: 10.h),
+          decoration: BoxDecoration(
+            color: isSelected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(8.r),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.lexend(
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? _primaryRed : Colors.grey[600],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryOption(String label) {
+    final isSelected = _selectedCategory == label;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedCategory = label;
+          });
+        },
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: 10.h),
+          decoration: BoxDecoration(
+            color: isSelected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(8.r),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.lexend(
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? _primaryRed : Colors.grey[600],
+            ),
+          ),
         ),
       ),
     );

@@ -31,6 +31,19 @@ extension CartItemX on CartItem {
     if (selectedBahan.isEmpty) {
       return product.name;
     }
-    return '${product.name} (${selectedBahan.join(', ')})';
+    return '${product.name} (${_formatSelectedBahan(selectedBahan)})';
+  }
+
+  String _formatSelectedBahan(List<String> bahan) {
+    final counts = <String, int>{};
+    for (final item in bahan) {
+      counts[item] = (counts[item] ?? 0) + 1;
+    }
+    return counts.entries
+        .map(
+          (entry) =>
+              entry.value > 1 ? '${entry.key} x${entry.value}' : entry.key,
+        )
+        .join(', ');
   }
 }

@@ -125,6 +125,8 @@ String _cleanErrorMessage(String message) {
     cleanMessage = 'Akun Anda tidak aktif. Hubungi admin.';
   } else if (cleanMessage.contains('Username sudah digunakan')) {
     cleanMessage = 'Username sudah digunakan. Silakan pilih username lain.';
+  } else if (cleanMessage.contains('Nomor HP sudah terdaftar')) {
+    cleanMessage = 'Nomor HP sudah terdaftar. Silakan gunakan nomor HP lain.';
   } else if (cleanMessage.contains('PostgrestException') ||
       cleanMessage.contains('code:') ||
       cleanMessage.contains('hint:') ||

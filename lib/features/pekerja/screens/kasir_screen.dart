@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../models/product_model.dart';
 import '../../../models/cart_model.dart';
 import '../../../models/transaction_model.dart';
+import '../../../data/services/app_notification_service.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/stock_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../providers/repository_providers.dart';
 import '../providers/product_provider.dart';
 import '../providers/cart_provider.dart';
+import '../providers/notification_provider.dart';
+import '../providers/ui_provider.dart';
 import '../widgets/product_list_item.dart';
 import '../widgets/cart_footer_bar.dart';
 import '../widgets/pilih_bahan_bottom_sheet.dart';
@@ -17,7 +22,7 @@ import '../widgets/order_review_sheet.dart';
 import '../widgets/payment_method_sheet.dart';
 import '../widgets/transaction_success_dialog.dart';
 import '../widgets/profile_bottom_sheet.dart';
-import '../providers/ui_provider.dart';
+import '../widgets/pekerja_notification_button.dart';
 
 /// Halaman Kasir (Point of Sale).
 /// Menampilkan daftar produk berdasarkan kategori,
@@ -48,42 +53,53 @@ class KasirScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: GestureDetector(
-          onTap: () {
-            showPekerjaProfileBottomSheet(context, ref, null);
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Image.asset(
-              'assets/images/panda_mascot.png',
-              fit: BoxFit.contain,
-              errorBuilder:
-                  (_, __, ___) => const Icon(
-                    Icons.pets,
-                    color: AppColors.primary,
-                    size: 28,
+        leadingWidth: 0,
+        leading: const SizedBox.shrink(),
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            GestureDetector(
+              onTap: () {
+                showPekerjaProfileBottomSheet(context, ref, null);
+              },
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.primary, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(1),
+                  child: ClipOval(
+                    child: Image(
+                      image: AssetImage('assets/images/image-profile.png'),
+                      fit: BoxFit.cover,
+                    ),
                   ),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Text(
+              'Kasir',
+              style: AppTextStyles.heading1.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
         ),
-        title: Text(
-          'Kasir',
-          style: AppTextStyles.heading1.copyWith(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primary,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined, size: 26),
-            color: AppColors.textPrimary,
-            onPressed: () {
-              ref.read(showNotifikasiProvider.notifier).state = true;
-            },
-          ),
-          const SizedBox(width: 4),
-        ],
+        actions: const [PekerjaNotificationButton()],
       ),
       body: productsByCategoryAsync.when(
         data:
@@ -259,6 +275,7 @@ class KasirScreen extends ConsumerWidget {
         builder:
             (_) => PilihBahanBottomSheet(
               availableBahan: _mixBahanOptions,
+              maxSelection: _mixSelectionLimit(product),
               onConfirm: (selectedBahan) {
                 ref
                     .read(cartProvider.notifier)
@@ -268,6 +285,214 @@ class KasirScreen extends ConsumerWidget {
       );
     } else {
       ref.read(cartProvider.notifier).addItem(product);
+    }
+  }
+
+  int _mixSelectionLimit(Product product) {
+    final descriptionMatch = RegExp(
+      r'(?:isi\s*)?(\d+)\s*(?:pcs|pc|buah)?',
+      caseSensitive: false,
+    ).firstMatch(product.description);
+    final parsedFromDescription = int.tryParse(
+      descriptionMatch?.group(1) ?? '',
+    );
+    final requested = parsedFromDescription ?? product.portionSize;
+    return requested < 1 ? 1 : requested;
+  }
+
+  Future<bool> _validateStockBeforePayment(
+    BuildContext context,
+    WidgetRef ref,
+    List<CartItem> items,
+  ) async {
+    try {
+      final stocks = await ref.read(allStockItemsProvider.future);
+      if (!context.mounted) return false;
+      final stockByKey = {
+        for (final stock in stocks) _ingredientKey(stock.name): stock,
+      };
+      final requiredByKey = <String, int>{};
+
+      for (final item in items) {
+        for (final supplyKey in _transactionSupplyKeysForProduct(
+          item.product,
+        )) {
+          requiredByKey[supplyKey] =
+              (requiredByKey[supplyKey] ?? 0) + item.quantity;
+        }
+
+        if (item.selectedBahan.isNotEmpty) {
+          for (final bahan in item.selectedBahan) {
+            final key = _ingredientKey(bahan);
+            requiredByKey[key] = (requiredByKey[key] ?? 0) + item.quantity;
+          }
+          continue;
+        }
+
+        final ingredientKey = _productIngredientKey(item.product);
+        if (ingredientKey == null) continue;
+        requiredByKey[ingredientKey] =
+            (requiredByKey[ingredientKey] ?? 0) +
+            (_mixSelectionLimit(item.product) * item.quantity);
+      }
+
+      for (final entry in requiredByKey.entries) {
+        final stock = stockByKey[entry.key];
+        final needed = entry.value;
+        final label = _ingredientLabel(entry.key);
+
+        if (stock == null) {
+          await _showTransactionErrorDialog(
+            context,
+            title: 'Stok Tidak Ditemukan',
+            message:
+                'Stok $label belum tersedia di database. Tambahkan stok terlebih dahulu sebelum transaksi.',
+          );
+          return false;
+        }
+
+        if (stock.currentQuantity <= 0) {
+          await _showTransactionErrorDialog(
+            context,
+            title: 'Stok Habis',
+            message:
+                'Stok $label sudah habis. Restock terlebih dahulu sebelum melanjutkan transaksi.',
+          );
+          return false;
+        }
+
+        if (stock.currentQuantity < needed) {
+          await _showTransactionErrorDialog(
+            context,
+            title: 'Stok Tidak Cukup',
+            message:
+                'Stok $label tidak mencukupi. Tersedia ${stock.currentQuantity} ${stock.unit.displayName}, dibutuhkan $needed ${stock.unit.displayName}.',
+          );
+          return false;
+        }
+      }
+
+      return true;
+    } catch (_) {
+      if (!context.mounted) return false;
+      await _showTransactionErrorDialog(
+        context,
+        title: 'Stok Belum Terbaca',
+        message:
+            'Data stok belum berhasil dimuat. Tarik ulang halaman atau coba lagi sebentar.',
+      );
+      return false;
+    }
+  }
+
+  String? _productIngredientKey(Product product) {
+    final text = '${product.name} ${product.description}'.toLowerCase();
+    if (text.contains('ayam original') || text.contains('ayam ori')) {
+      return 'ayam_ori';
+    }
+    if (text.contains('ayam udang')) return 'ayam_udang';
+    if (text.contains('smokebeef') || text.contains('smoke beef')) {
+      return 'smokebeef';
+    }
+    if (text.contains('keju')) return 'keju';
+    if (text.contains('nori')) return 'nori';
+    if (text.contains('lumpia')) return 'lumpia';
+    return null;
+  }
+
+  List<String> _transactionSupplyKeysForProduct(Product product) {
+    final category =
+        '${product.categoryId} ${product.categoryName}'.toLowerCase();
+    if (category.contains('bakar')) {
+      return const ['tusuk_sate', 'kemasan_bakar'];
+    }
+    if (category.contains('mentai')) {
+      return const ['sumpit', 'kemasan_mentai'];
+    }
+    if (category.contains('kukus') || product.isMix) {
+      return const ['sumpit', 'kemasan_kukus'];
+    }
+    return const [];
+  }
+
+  String _ingredientKey(String label) {
+    final normalized = label.toLowerCase().replaceAll('_', ' ').trim();
+    if (normalized.contains('ayam original') ||
+        normalized.contains('ayam ori')) {
+      return 'ayam_ori';
+    }
+    if (normalized.contains('ayam udang')) return 'ayam_udang';
+    if (normalized.contains('smokebeef') || normalized.contains('smoke beef')) {
+      return 'smokebeef';
+    }
+    if (normalized.contains('keju')) return 'keju';
+    if (normalized.contains('nori')) return 'nori';
+    if (normalized.contains('lumpia')) return 'lumpia';
+    if (normalized.contains('sumpit') || normalized.contains('chopstick')) {
+      return 'sumpit';
+    }
+    if (normalized.contains('tusuk sate') ||
+        normalized.contains('tusuk_sate') ||
+        normalized.contains('tusukan') ||
+        normalized.contains('skewer')) {
+      return 'tusuk_sate';
+    }
+    if ((normalized.contains('kemasan') || normalized.contains('kotak')) &&
+        normalized.contains('bakar')) {
+      return 'kemasan_bakar';
+    }
+    if ((normalized.contains('kemasan') || normalized.contains('kotak')) &&
+        normalized.contains('mentai')) {
+      return 'kemasan_mentai';
+    }
+    if ((normalized.contains('kemasan') || normalized.contains('kotak')) &&
+        normalized.contains('kukus')) {
+      return 'kemasan_kukus';
+    }
+    if (normalized.contains('kotak') ||
+        normalized.contains('box') ||
+        normalized.contains('dus') ||
+        normalized.contains('mika')) {
+      return 'kemasan_kukus';
+    }
+    if (normalized.contains('plastik') ||
+        normalized.contains('kantong') ||
+        normalized.contains('kresek') ||
+        normalized.contains('takeaway') ||
+        normalized.contains('take away')) {
+      return 'plastik';
+    }
+    return normalized.replaceAll(' ', '_');
+  }
+
+  String _ingredientLabel(String key) {
+    switch (key) {
+      case 'ayam_ori':
+        return 'Ayam Original';
+      case 'ayam_udang':
+        return 'Ayam Udang';
+      case 'smokebeef':
+        return 'Smokebeef';
+      case 'keju':
+        return 'Keju';
+      case 'nori':
+        return 'Nori';
+      case 'lumpia':
+        return 'Lumpia';
+      case 'sumpit':
+        return 'Sumpit';
+      case 'tusuk_sate':
+        return 'Tusuk Sate';
+      case 'kemasan_kukus':
+        return 'Kemasan Kukus';
+      case 'kemasan_mentai':
+        return 'Kemasan Mentai';
+      case 'kemasan_bakar':
+        return 'Kemasan Bakar';
+      case 'plastik':
+        return 'Plastik';
+      default:
+        return key.replaceAll('_', ' ');
     }
   }
 
@@ -285,11 +510,18 @@ class KasirScreen extends ConsumerWidget {
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder:
           (_) => OrderReviewSheet(
-            onLanjut: () {
+            onLanjut: () async {
               // Re-read current cart (may have changed in review sheet)
               final currentItems = ref.read(cartProvider);
               final currentTotal = ref.read(cartTotalPriceProvider);
               if (currentItems.isEmpty) return;
+
+              final stockReady = await _validateStockBeforePayment(
+                context,
+                ref,
+                currentItems,
+              );
+              if (!stockReady || !context.mounted) return;
 
               // Step 2: Bottom sheet pilih metode pembayaran
               showModalBottomSheet(
@@ -303,7 +535,11 @@ class KasirScreen extends ConsumerWidget {
                       onConfirm: (method) {
                         // Step 3: Process transaction ke backend
                         _processTransaction(
-                          context, ref, currentItems, currentTotal, method,
+                          context,
+                          ref,
+                          currentItems,
+                          currentTotal,
+                          method,
                         );
                       },
                     ),
@@ -325,21 +561,22 @@ class KasirScreen extends ConsumerWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(color: AppColors.primary),
-                SizedBox(height: 16),
-                Text('Memproses transaksi...'),
-              ],
+      builder:
+          (_) => const Center(
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: AppColors.primary),
+                    SizedBox(height: 16),
+                    Text('Memproses transaksi...'),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
     );
 
     try {
@@ -350,20 +587,22 @@ class KasirScreen extends ConsumerWidget {
       }
 
       // Convert CartItems ke TransactionItems
-      final transactionItems = items.map((cartItem) {
-        return TransactionItem(
-          productId: cartItem.product.id,
-          productName: cartItem.product.name,
-          quantity: cartItem.quantity,
-          pricePerItem: cartItem.product.price,
-          selectedBahan: cartItem.selectedBahan,
-        );
-      }).toList();
+      final transactionItems =
+          items.map((cartItem) {
+            return TransactionItem(
+              productId: cartItem.product.id,
+              productName: cartItem.product.name,
+              quantity: cartItem.quantity,
+              pricePerItem: cartItem.product.price,
+              selectedBahan: cartItem.selectedBahan,
+            );
+          }).toList();
 
       // Determine payment method enum
-      final paymentMethodEnum = paymentMethod.toLowerCase() == 'qris'
-          ? PaymentMethod.qris
-          : PaymentMethod.tunai;
+      final paymentMethodEnum =
+          paymentMethod.toLowerCase() == 'qris'
+              ? PaymentMethod.qris
+              : PaymentMethod.tunai;
 
       // Create transaction object
       final transaction = Transaction(
@@ -379,7 +618,18 @@ class KasirScreen extends ConsumerWidget {
 
       // Call backend via repository (uses RPC)
       final transactionRepo = ref.read(transactionRepositoryProvider);
-      await transactionRepo.createTransaction(transaction);
+      final createdTransaction = await transactionRepo.createTransaction(
+        transaction,
+      );
+
+      await AppNotificationService().createNotification(
+        type: 'transaksi',
+        title: 'Transaksi Baru ${createdTransaction.transactionNumber}',
+        message:
+            '${createdTransaction.cashierName} mencatat transaksi senilai Rp ${NumberFormat('#,###', 'id_ID').format(createdTransaction.totalAmount)}.',
+        sourceTable: 'transaksi',
+        sourceId: createdTransaction.id,
+      );
 
       // Dismiss loading dialog
       if (context.mounted) Navigator.of(context).pop();
@@ -393,6 +643,9 @@ class KasirScreen extends ConsumerWidget {
       ref.invalidate(todayRevenueProvider);
       ref.invalidate(todayTransactionCountProvider);
       ref.invalidate(filteredProductsByCategoryProvider);
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(pekerjaNotificationsProvider);
+      ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
 
       // Show success dialog
       if (context.mounted) {
@@ -408,31 +661,122 @@ class KasirScreen extends ConsumerWidget {
 
       // Show error dialog (matching login error dialog style)
       if (context.mounted) {
-        String errorMsg = e.toString().replaceAll('Exception: ', '');
+        final errorMsg = _cleanTransactionError(e);
         debugPrint('[KASIR] Error transaksi: $errorMsg');
-        
-        // Clean up error messages
-        if (errorMsg.contains('Gagal membuat transaksi:')) {
-          errorMsg = errorMsg.split('Gagal membuat transaksi:').last.trim();
-        }
-        if (errorMsg.contains('Stok') && errorMsg.contains('tidak mencukupi')) {
-          // Extract just the meaningful part if it's wrapped in PostgrestException
-          final match = RegExp(r'message: (.*?), code:').firstMatch(errorMsg);
-          if (match != null) {
-            errorMsg = match.group(1)!;
-          }
-        } else if (errorMsg.contains('Mix harus terdiri')) {
-          errorMsg = 'Mix harus terdiri dari tepat 4 bahan berbeda';
-        } else if (errorMsg.contains('tidak terautentikasi')) {
-          errorMsg = 'Sesi login telah berakhir. Silakan login ulang.';
-        } else if (errorMsg.contains('PostgrestException')) {
-          errorMsg = 'Terjadi kesalahan server. Silakan coba lagi.';
-        }
+        await _showTransactionErrorDialog(
+          context,
+          title: _transactionErrorTitle(errorMsg),
+          message: errorMsg,
+        );
+      }
+    }
+  }
 
-        showDialog(
-          context: context,
-          barrierDismissible: true,
-          builder: (dialogContext) => Dialog(
+  String _cleanTransactionError(Object error) {
+    var message = error.toString().replaceAll('Exception: ', '').trim();
+
+    if (message.contains('Gagal membuat transaksi:')) {
+      message = message.split('Gagal membuat transaksi:').last.trim();
+    }
+
+    final postgrestMatch = RegExp(
+      r'PostgrestException\(message:\s*(.*?)(?:,\s*code:|,\s*details:|\))',
+      dotAll: true,
+    ).firstMatch(message);
+    if (postgrestMatch != null) {
+      message = postgrestMatch.group(1)?.trim() ?? message;
+    }
+
+    final jsonMessageMatch = RegExp(
+      r'"message"\s*:\s*"([^"]+)"',
+    ).firstMatch(message);
+    if (jsonMessageMatch != null) {
+      message = jsonMessageMatch.group(1)?.trim() ?? message;
+    }
+
+    message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+    if (message.contains('Stok') && message.contains('tidak mencukupi')) {
+      return _humanizeStockMessage(message);
+    }
+    if (message.contains('Stok') && message.contains('belum tersedia')) {
+      return _humanizeMissingStockMessage(message);
+    }
+    if (message.contains('mix_required_count') ||
+        message.contains('function public.mix_required_count')) {
+      return 'Konfigurasi mix di database belum diperbarui. Jalankan migration terbaru, lalu coba transaksi lagi.';
+    }
+    if (message.contains('Mix harus terdiri') ||
+        message.contains('Jumlah bahan mix')) {
+      return 'Jumlah bahan mix belum sesuai detail produk. Periksa kembali pilihan bahan mix.';
+    }
+    if (message.contains('tidak terautentikasi')) {
+      return 'Sesi login telah berakhir. Silakan login ulang.';
+    }
+    if (message.contains('Produk tidak ditemukan')) {
+      return 'Produk tidak ditemukan atau sudah tidak aktif.';
+    }
+    if (message.contains('PostgrestException')) {
+      return 'Transaksi belum bisa diproses. Periksa stok bahan dan coba lagi.';
+    }
+
+    return message.isEmpty
+        ? 'Transaksi belum bisa diproses. Silakan coba lagi.'
+        : message;
+  }
+
+  String _humanizeStockMessage(String message) {
+    final match = RegExp(
+      r'Stok\s+(.+?)\s+tidak mencukupi\s+\(tersedia:\s*(\d+)\s*pcs,\s*dibutuhkan:\s*(\d+)\s*pcs\)',
+      caseSensitive: false,
+    ).firstMatch(message);
+    if (match == null) return message;
+
+    final key = match.group(1)?.trim() ?? '';
+    final available = int.tryParse(match.group(2) ?? '') ?? 0;
+    final needed = int.tryParse(match.group(3) ?? '') ?? 0;
+    final label = _ingredientLabel(_ingredientKey(key));
+
+    if (available <= 0) {
+      return 'Stok $label sudah habis. Restock terlebih dahulu sebelum melanjutkan transaksi.';
+    }
+
+    return 'Stok $label tidak mencukupi. Tersedia $available pcs, dibutuhkan $needed pcs.';
+  }
+
+  String _humanizeMissingStockMessage(String message) {
+    final match = RegExp(
+      r'Stok\s+(.+?)\s+belum tersedia',
+      caseSensitive: false,
+    ).firstMatch(message);
+    if (match == null) return message;
+
+    final key = match.group(1)?.trim() ?? '';
+    final label = _ingredientLabel(_ingredientKey(key));
+    return 'Stok $label belum tersedia di database. Tambahkan stok terlebih dahulu sebelum transaksi.';
+  }
+
+  String _transactionErrorTitle(String message) {
+    if (message.contains('habis')) return 'Stok Habis';
+    if (message.contains('tidak mencukupi')) return 'Stok Tidak Cukup';
+    if (message.contains('belum tersedia')) return 'Stok Tidak Ditemukan';
+    if (message.contains('database')) return 'Database Belum Diperbarui';
+    if (message.contains('mix')) return 'Mix Belum Sesuai';
+    return 'Transaksi Gagal';
+  }
+
+  Future<void> _showTransactionErrorDialog(
+    BuildContext context, {
+    required String title,
+    required String message,
+  }) {
+    if (!context.mounted) return Future.value();
+
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder:
+          (dialogContext) => Dialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
@@ -441,7 +785,6 @@ class KasirScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Icon
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -455,9 +798,8 @@ class KasirScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  // Title
                   Text(
-                    'Transaksi Gagal',
+                    title,
                     style: AppTextStyles.heading2.copyWith(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -465,9 +807,8 @@ class KasirScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
-                  // Content
                   Text(
-                    errorMsg,
+                    message,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: Colors.grey[600],
                       fontSize: 14,
@@ -476,7 +817,6 @@ class KasirScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
-                  // Button
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -503,8 +843,6 @@ class KasirScreen extends ConsumerWidget {
               ),
             ),
           ),
-        );
-      }
-    }
+    );
   }
 }

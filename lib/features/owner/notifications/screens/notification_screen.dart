@@ -32,7 +32,14 @@ class _NotifItem {
   });
 }
 
-enum _NotifType { stokKritis, transaksi, restock, stokRusak, produk }
+enum _NotifType {
+  stokKritis,
+  stokMenipis,
+  transaksi,
+  restock,
+  stokRusak,
+  produk,
+}
 
 const _dismissedNotificationIdsKey = 'owner_dismissed_notification_ids';
 const _readNotificationIdsKey = 'owner_read_notification_ids';
@@ -41,6 +48,8 @@ const _readNotificationIdsKey = 'owner_read_notification_ids';
 final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
   final notifications = <_NotifItem>[];
   final appProductSourceIds = <String>{};
+  final appRestockSourceIds = <String>{};
+  final appRestockKeys = <String>{};
   final dismissedIds =
       (await StorageService().getStringList(
         _dismissedNotificationIdsKey,
@@ -57,6 +66,12 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
       if (row['type']?.toString() == 'produk') {
         final sourceId = row['source_id']?.toString();
         if (sourceId != null) appProductSourceIds.add(sourceId);
+      }
+      if (row['type']?.toString() == 'restock') {
+        final sourceId = row['source_id']?.toString();
+        if (sourceId != null) appRestockSourceIds.add(sourceId);
+        final key = _restockSignatureFromText(row['message']?.toString() ?? '');
+        if (key != null) appRestockKeys.add(key);
       }
 
       notifications.add(
@@ -127,20 +142,37 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
     }
   } catch (_) {}
 
-  // 1. Critical stock notifications
+  // 1. Stock reminder notifications
   try {
-    final criticalStocks = await ref.watch(criticalStockItemsProvider.future);
-    for (final stock in criticalStocks) {
-      final id = 'stock-${stock.id}';
+    final stockItems = await ref.watch(allStockItemsProvider.future);
+    final stocksNeedingAttention =
+        stockItems.where((stock) => stock.isCritical || stock.isLow).toList()
+          ..sort((a, b) {
+            if (a.isCritical && !b.isCritical) return -1;
+            if (!a.isCritical && b.isCritical) return 1;
+            return a.currentQuantity.compareTo(b.currentQuantity);
+          });
+
+    for (final stock in stocksNeedingAttention) {
+      final isCritical = stock.isCritical;
+      final id =
+          isCritical
+              ? 'stock-critical-${stock.id}-${stock.currentQuantity}'
+              : 'stock-low-${stock.id}-${stock.currentQuantity}';
       if (dismissedIds.contains(id)) continue;
       notifications.add(
         _NotifItem(
           id: id,
-          title: 'Stok Kritis: ${stock.name}',
+          title:
+              isCritical
+                  ? 'Stok Kritis: ${stock.name}'
+                  : 'Stok Menipis: ${stock.name}',
           description:
-              'Stok ${stock.name} tinggal ${stock.currentQuantity} ${stock.unit.displayName}. Segera lakukan restock.',
+              isCritical
+                  ? 'Stok ${stock.name} tinggal ${stock.currentQuantity} ${stock.unit.displayName}. Segera lakukan restock.'
+                  : 'Stok ${stock.name} tersisa ${stock.currentQuantity} ${stock.unit.displayName}. Siapkan restock sebelum habis.',
           timestamp: DateTime.now(),
-          type: _NotifType.stokKritis,
+          type: isCritical ? _NotifType.stokKritis : _NotifType.stokMenipis,
         ),
       );
     }
@@ -188,6 +220,24 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
             .toList();
 
     for (final restock in recentRestocks.take(5)) {
+      // Skip if already covered by app_notifications
+      if (appRestockSourceIds.contains(restock.stockItemId)) continue;
+      if (appRestockKeys.contains(
+        _restockSignature(
+          restock.stockItemName,
+          restock.quantity,
+          restock.unit.displayName,
+        ),
+      )) {
+        continue;
+      }
+      appRestockKeys.add(
+        _restockSignature(
+          restock.stockItemName,
+          restock.quantity,
+          restock.unit.displayName,
+        ),
+      );
       final id = 'restock-${restock.id}';
       if (dismissedIds.contains(id)) continue;
       notifications.add(
@@ -231,7 +281,11 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
   // Sort by timestamp descending
   notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
-  return notifications;
+  final seen = <String>{};
+  return [
+    for (final notification in notifications)
+      if (seen.add(_notificationDedupeKey(notification))) notification,
+  ];
 });
 
 _NotifType _mapNotifType(String? type) {
@@ -244,6 +298,8 @@ _NotifType _mapNotifType(String? type) {
       return _NotifType.stokRusak;
     case 'produk':
       return _NotifType.produk;
+    case 'stok_menipis':
+      return _NotifType.stokMenipis;
     case 'stok_kritis':
     default:
       return _NotifType.stokKritis;
@@ -289,6 +345,47 @@ String _formatProductName(String varian) {
           .map((word) => word[0].toUpperCase() + word.substring(1))
           .join(' ');
   }
+}
+
+String _notificationDedupeKey(_NotifItem item) {
+  if (item.type == _NotifType.restock) {
+    return _restockSignatureFromText('${item.title} ${item.description}') ??
+        _normalizeText('${item.type.name}:${item.title}:${item.description}');
+  }
+
+  return _normalizeText('${item.type.name}:${item.title}:${item.description}');
+}
+
+String _normalizeText(String value) {
+  return value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\w\s+]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+String _restockSignature(String name, int quantity, String unit) {
+  return 'restock:${_normalizeText(name)}:$quantity:${_normalizeText(unit)}';
+}
+
+String? _restockSignatureFromText(String value) {
+  final normalized = _normalizeText(value);
+  final patterns = [
+    RegExp(r'(?:^|restock berhasil )(.+?) ditambah \+?(\d+) ([a-z0-9_]+)'),
+    RegExp(r'(?:^|restock berhasil )(.+?) \+?(\d+) ([a-z0-9_]+) dicatat'),
+  ];
+
+  for (final pattern in patterns) {
+    final match = pattern.firstMatch(normalized);
+    if (match == null) continue;
+    final name = match.group(1);
+    final quantity = int.tryParse(match.group(2) ?? '');
+    final unit = match.group(3);
+    if (name == null || quantity == null || unit == null) continue;
+    return _restockSignature(name, quantity, unit);
+  }
+
+  return null;
 }
 
 class NotificationScreen extends ConsumerStatefulWidget {
@@ -353,6 +450,24 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
               event: PostgresChangeEvent.all,
               schema: 'public',
               table: 'produk',
+              callback: (_) => _refreshNotifications(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'restock_log',
+              callback: (_) => _refreshNotifications(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'stok_bahan',
+              callback: (_) => _refreshNotifications(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'transaksi',
               callback: (_) => _refreshNotifications(),
             )
             .onPostgresChanges(
@@ -450,6 +565,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
         onRefresh: () async {
           ref.invalidate(_notificationsProvider);
           ref.invalidate(criticalStockItemsProvider);
+          ref.invalidate(allStockItemsProvider);
           ref.invalidate(allTransactionsProvider);
           ref.invalidate(restockHistoryProvider);
           ref.invalidate(damagedStockReportsProvider);
@@ -480,31 +596,32 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
               );
             }
 
-            // Group by today / older
-            final now = DateTime.now();
-            final startOfToday = DateTime(now.year, now.month, now.day);
-            final todayNotifs =
-                notifications
-                    .where((n) => n.timestamp.isAfter(startOfToday))
-                    .toList();
-            final olderNotifs =
-                notifications
-                    .where((n) => n.timestamp.isBefore(startOfToday))
-                    .toList();
+            final categories = <({String label, _NotifType type})>[
+              (label: 'TRANSAKSI', type: _NotifType.transaksi),
+              (label: 'PRODUK', type: _NotifType.produk),
+              (label: 'RESTOCK', type: _NotifType.restock),
+              (label: 'STOK RUSAK', type: _NotifType.stokRusak),
+              (label: 'STOK KRITIS', type: _NotifType.stokKritis),
+              (label: 'STOK MENIPIS', type: _NotifType.stokMenipis),
+            ];
 
             return ListView(
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
               children: [
-                if (todayNotifs.isNotEmpty) ...[
-                  _buildSectionLabel('HARI INI'),
-                  ...todayNotifs.map((n) => _buildNotifCard(n)),
-                  SizedBox(height: 8.h),
-                ],
-                if (olderNotifs.isNotEmpty) ...[
-                  _buildSectionLabel('SEBELUMNYA'),
-                  ...olderNotifs.map((n) => _buildNotifCard(n)),
-                  SizedBox(height: 20.h),
-                ],
+                for (final category in categories)
+                  if (notifications
+                      .where(
+                        (notification) => notification.type == category.type,
+                      )
+                      .isNotEmpty) ...[
+                    _buildSectionLabel(category.label),
+                    ...notifications
+                        .where(
+                          (notification) => notification.type == category.type,
+                        )
+                        .map((notification) => _buildNotifCard(notification)),
+                    SizedBox(height: 8.h),
+                  ],
                 // End hint
                 Center(
                   child: Column(
@@ -596,6 +713,10 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
         icon = Icons.inventory_2_outlined;
         bgColor = const Color(0xFFB71C1C);
         break;
+      case _NotifType.stokMenipis:
+        icon = Icons.inventory_2_outlined;
+        bgColor = const Color(0xFFF57C00);
+        break;
       case _NotifType.transaksi:
         icon = Icons.receipt_long_outlined;
         bgColor = const Color(0xFF1565C0);
@@ -630,23 +751,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
         }
         setState(() => _readIds.add(notif.id));
         _persistReadIds();
-
-        // Navigate to the relevant screen based on notification type
-        switch (notif.type) {
-          case _NotifType.stokKritis:
-          case _NotifType.restock:
-            context.push('/dashboard/owner/restock');
-            break;
-          case _NotifType.transaksi:
-            context.push('/dashboard/owner/transaction');
-            break;
-          case _NotifType.stokRusak:
-            context.push('/dashboard/owner/stok-rusak');
-            break;
-          case _NotifType.produk:
-            context.push('/dashboard/owner/manajemen-produk');
-            break;
-        }
+        _showNotificationDetail(notif);
       },
       onLongPress: () {
         setState(() {
@@ -761,6 +866,162 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
     );
   }
 
+  Future<void> _showNotificationDetail(_NotifItem notif) {
+    final timeStr = DateFormat(
+      'dd MMM yyyy, HH:mm',
+      'id_ID',
+    ).format(notif.timestamp.toLocal());
+
+    return showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18.r),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(20.w),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42.w,
+                        height: 42.w,
+                        decoration: BoxDecoration(
+                          color: _notifTypeColor(notif.type),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _notifTypeIcon(notif.type),
+                          color: Colors.white,
+                          size: 21.sp,
+                        ),
+                      ),
+                      SizedBox(width: 12.w),
+                      Expanded(
+                        child: Text(
+                          notif.title,
+                          style: GoogleFonts.lexend(
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w800,
+                            color: _textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 16.h),
+                  Text(
+                    _notifTypeLabel(notif.type),
+                    style: GoogleFonts.lexend(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w700,
+                      color: _primaryRed,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                  SizedBox(height: 8.h),
+                  Text(
+                    notif.description,
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      color: _textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                  SizedBox(height: 12.h),
+                  Text(
+                    timeStr,
+                    style: GoogleFonts.lexend(
+                      fontSize: 11.sp,
+                      color: Colors.grey[500],
+                    ),
+                  ),
+                  SizedBox(height: 20.h),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryRed,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: EdgeInsets.symmetric(vertical: 13.h),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                      ),
+                      child: Text(
+                        'Tutup',
+                        style: GoogleFonts.lexend(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  IconData _notifTypeIcon(_NotifType type) {
+    switch (type) {
+      case _NotifType.stokKritis:
+        return Icons.inventory_2_outlined;
+      case _NotifType.stokMenipis:
+        return Icons.inventory_2_outlined;
+      case _NotifType.transaksi:
+        return Icons.receipt_long_outlined;
+      case _NotifType.restock:
+        return Icons.add_shopping_cart_outlined;
+      case _NotifType.stokRusak:
+        return Icons.warning_amber_rounded;
+      case _NotifType.produk:
+        return Icons.inventory_2_outlined;
+    }
+  }
+
+  Color _notifTypeColor(_NotifType type) {
+    switch (type) {
+      case _NotifType.stokKritis:
+        return const Color(0xFFB71C1C);
+      case _NotifType.stokMenipis:
+        return const Color(0xFFF57C00);
+      case _NotifType.transaksi:
+        return const Color(0xFF1565C0);
+      case _NotifType.restock:
+        return const Color(0xFF2E7D32);
+      case _NotifType.stokRusak:
+        return const Color(0xFFC62828);
+      case _NotifType.produk:
+        return const Color(0xFF6A1B9A);
+    }
+  }
+
+  String _notifTypeLabel(_NotifType type) {
+    switch (type) {
+      case _NotifType.stokKritis:
+        return 'STOK KRITIS';
+      case _NotifType.stokMenipis:
+        return 'STOK MENIPIS';
+      case _NotifType.transaksi:
+        return 'TRANSAKSI';
+      case _NotifType.restock:
+        return 'RESTOCK';
+      case _NotifType.stokRusak:
+        return 'STOK RUSAK';
+      case _NotifType.produk:
+        return 'PRODUK';
+    }
+  }
+
   void _toggleSelectionMode(List<_NotifItem> notifications) {
     setState(() {
       if (!_selectionMode) {
@@ -794,30 +1055,161 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
             .toList();
     if (selected.isEmpty) return;
 
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20.r),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(24.w),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Icon
+                  Container(
+                    padding: EdgeInsets.all(16.w),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFEBEE),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.delete_outline_rounded,
+                      color: _primaryRed,
+                      size: 40.sp,
+                    ),
+                  ),
+                  SizedBox(height: 20.h),
+
+                  // Title
+                  Text(
+                    'Hapus Notifikasi?',
+                    style: GoogleFonts.lexend(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 8.h),
+
+                  // Description
+                  Text(
+                    'Yakin ingin menghapus ${selected.length} notifikasi? Notifikasi yang dihapus tidak bisa dikembalikan.',
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      color: _textSecondary,
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 24.h),
+
+                  // Buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.symmetric(vertical: 14.h),
+                            side: BorderSide(
+                              color: Colors.grey[300]!,
+                              width: 1.5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Batal',
+                            style: GoogleFonts.lexend(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w600,
+                              color: _textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 12.w),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _primaryRed,
+                            foregroundColor: Colors.white,
+                            padding: EdgeInsets.symmetric(vertical: 14.h),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Hapus',
+                            style: GoogleFonts.lexend(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+
+    if (confirmed != true) return;
+
+    // Optimistic UI: immediately clear selection and exit selection mode
+    final idsToDelete = selected.map((n) => n.id).toSet();
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+
+    // Delete from DB (app_notifications table)
     final dbIds =
         selected
             .map((notification) => notification.dbId)
             .whereType<int>()
             .toList();
     if (dbIds.isNotEmpty) {
-      await AppNotificationService().deleteNotifications(dbIds);
+      try {
+        await AppNotificationService().deleteNotifications(dbIds);
+      } catch (_) {}
     }
 
+    // Persist dismissed IDs to local storage BEFORE invalidating provider
     final storage = StorageService();
     final dismissed =
         (await storage.getStringList(_dismissedNotificationIdsKey))?.toSet() ??
         <String>{};
-    dismissed.addAll(selected.map((notification) => notification.id));
+    dismissed.addAll(idsToDelete);
+    for (final notification in selected) {
+      dismissed.addAll(
+        notifications
+            .where(
+              (candidate) =>
+                  _notificationDedupeKey(candidate) ==
+                  _notificationDedupeKey(notification),
+            )
+            .map((candidate) => candidate.id),
+      );
+    }
     await storage.setStringList(
       _dismissedNotificationIdsKey,
       dismissed.toList(),
     );
 
+    // Now invalidate — the provider will re-fetch and filter out dismissed IDs
     if (!mounted) return;
-    setState(() {
-      _selectionMode = false;
-      _selectedIds.clear();
-    });
     ref.invalidate(_notificationsProvider);
   }
 

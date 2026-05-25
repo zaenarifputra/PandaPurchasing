@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_provider.dart';
+import 'service_providers.dart';
 
 /// App Startup Provider
 ///
@@ -11,23 +12,41 @@ import 'auth_provider.dart';
 ///
 /// Digunakan di SplashScreen untuk menunggu startup selesai.
 final appStartupProvider = FutureProvider<String>((ref) async {
-  // Delay untuk splash screen (minimal 2 detik) - jalankan bersamaan dengan check auth
+  final currentUser = ref.read(currentUserProvider);
+  if (currentUser != null) {
+    return currentUser.isOwner ? '/dashboard/owner' : '/dashboard/pekerja';
+  }
+
+  // Delay pendek supaya splash tetap halus, tapi startup tidak menggantung
+  // saat restore session/profile Supabase lambat.
   await Future.wait([
-    Future.delayed(const Duration(seconds: 2)),
-    ref.read(authProvider.notifier).checkAuthStatus(),
+    Future.delayed(const Duration(milliseconds: 600)),
+    ref
+        .read(authProvider.notifier)
+        .checkAuthStatus()
+        .timeout(const Duration(seconds: 5), onTimeout: () {}),
   ]);
 
   // Get auth state untuk determine redirect
   final authState = ref.read(authProvider);
 
-  return authState.when(
-    authenticated: (user) {
+  return await authState.when<Future<String>>(
+    authenticated: (user) async {
       // Redirect ke dashboard sesuai role
       return user.isOwner ? '/dashboard/owner' : '/dashboard/pekerja';
     },
-    unauthenticated: () => '/login',
-    initial: () => '/login',
-    loading: () => '/login',
-    error: (_) => '/login',
+    unauthenticated: () => _routeFromLocalSession(ref),
+    initial: () => _routeFromLocalSession(ref),
+    loading: () => _routeFromLocalSession(ref),
+    error: (_) async => '/login',
   );
 });
+
+Future<String> _routeFromLocalSession(Ref ref) async {
+  final hasLocalSession = await ref
+      .read(sessionServiceProvider)
+      .isSessionValid()
+      .timeout(const Duration(milliseconds: 800), onTimeout: () => false);
+
+  return hasLocalSession ? '/dashboard/pekerja' : '/login';
+}

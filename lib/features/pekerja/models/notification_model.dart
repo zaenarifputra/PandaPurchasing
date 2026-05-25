@@ -9,21 +9,27 @@ enum ActionStyle { solidRed, outlineRed, solidDark }
 /// Model untuk satu item notifikasi Pekerja.
 class PekerjaNotification {
   final String id;
+  final int? dbId;
   final String title;
   final String description;
+  final DateTime? createdAt;
   final String timeAgo;
   final NotificationType type;
   final String? actionLabel;
   final ActionStyle? actionStyle;
+  final bool isRead;
 
   const PekerjaNotification({
     required this.id,
+    this.dbId,
     required this.title,
     required this.description,
+    this.createdAt,
     required this.timeAgo,
     required this.type,
     this.actionLabel,
     this.actionStyle,
+    this.isRead = false,
   });
 
   /// Icon sesuai tipe notifikasi

@@ -8,7 +8,12 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
 
   /// Tambah produk ke keranjang. Jika sudah ada, tambah quantity.
   void addItem(Product product, {List<String> selectedBahan = const []}) {
-    final index = state.indexWhere((item) => item.product.id == product.id);
+    final normalizedSelection = [...selectedBahan]..sort();
+    final index = state.indexWhere(
+      (item) =>
+          item.product.id == product.id &&
+          _sameSelection(item.selectedBahan, normalizedSelection),
+    );
     if (index >= 0) {
       // Produk sudah di cart, tambah quantity
       final updated = [...state];
@@ -19,9 +24,18 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
     } else {
       state = [
         ...state,
-        CartItem(product: product, selectedBahan: selectedBahan),
+        CartItem(product: product, selectedBahan: normalizedSelection),
       ];
     }
+  }
+
+  bool _sameSelection(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    final sortedA = [...a]..sort();
+    for (var i = 0; i < sortedA.length; i++) {
+      if (sortedA[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Kurangi quantity. Hapus jika quantity menjadi 0.

@@ -106,6 +106,47 @@ class StockRepositoryMock implements StockRepository {
   }
 
   @override
+  Future<RestockHistory> updateRestock(RestockHistory restock) async {
+    await _simulateDelay();
+
+    final index = _restockHistory.indexWhere((h) => h.id == restock.id);
+    if (index == -1) {
+      throw NotFoundException(
+        'Restock dengan ID ${restock.id} tidak ditemukan',
+      );
+    }
+    if (restock.quantity <= 0) {
+      throw ValidationException('Quantity restock harus lebih dari 0');
+    }
+
+    final oldRestock = _restockHistory[index];
+    final stockItem = await getStockItemById(oldRestock.stockItemId);
+    final newQuantity =
+        stockItem.currentQuantity + restock.quantity - oldRestock.quantity;
+    if (newQuantity < 0) {
+      throw ValidationException('Stock tidak cukup untuk mengedit restock');
+    }
+
+    await updateStockQuantity(oldRestock.stockItemId, newQuantity);
+    _restockHistory[index] = oldRestock.copyWith(quantity: restock.quantity);
+
+    return _restockHistory[index];
+  }
+
+  @override
+  Future<void> deleteRestock(String restockId) async {
+    await _simulateDelay();
+
+    final index = _restockHistory.indexWhere((h) => h.id == restockId);
+    if (index == -1) {
+      throw NotFoundException('Restock dengan ID $restockId tidak ditemukan');
+    }
+
+    final restock = _restockHistory.removeAt(index);
+    print('✅ Restock deleted: ${restock.stockItemName}');
+  }
+
+  @override
   Future<List<RestockHistory>> getRestockHistory({
     DateTime? startDate,
     DateTime? endDate,
@@ -175,6 +216,21 @@ class StockRepositoryMock implements StockRepository {
       '✅ Damaged stock reported: ${stockItem.name} -${damagedStock.quantity}',
     );
     return newDamagedStock;
+  }
+
+  @override
+  Future<void> deleteDamagedStock(String damagedStockId) async {
+    await _simulateDelay();
+
+    final index = _damagedStock.indexWhere((h) => h.id == damagedStockId);
+    if (index == -1) {
+      throw NotFoundException(
+        'Stok rusak dengan ID $damagedStockId tidak ditemukan',
+      );
+    }
+
+    final report = _damagedStock.removeAt(index);
+    print('✅ Damaged stock history deleted: ${report.stockItemName}');
   }
 
   @override

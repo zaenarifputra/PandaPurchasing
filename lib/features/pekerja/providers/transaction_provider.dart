@@ -20,24 +20,37 @@ final filteredTransactionsProvider = Provider<AsyncValue<List<Transaction>>>((
 
   return allTransactions.when(
     data: (transactions) {
+      final now = DateTime.now();
+      final startOfDay = DateTime(now.year, now.month, now.day);
+      final startOfTomorrow = DateTime(now.year, now.month, now.day + 1);
+      final todayTransactions =
+          transactions
+              .where(
+                (transaction) =>
+                    transaction.status == TransactionStatus.aktif &&
+                    !transaction.transactionDate.isBefore(startOfDay) &&
+                    transaction.transactionDate.isBefore(startOfTomorrow),
+              )
+              .toList();
+
       if (filter == 'Semua') {
-        return AsyncValue.data(transactions);
+        return AsyncValue.data(todayTransactions);
       }
 
       // Filter by payment method
       List<Transaction> filtered;
       if (filter == 'Tunai') {
         filtered =
-            transactions
+            todayTransactions
                 .where((t) => t.paymentMethod == PaymentMethod.tunai)
                 .toList();
       } else if (filter == 'QRIS') {
         filtered =
-            transactions
+            todayTransactions
                 .where((t) => t.paymentMethod == PaymentMethod.qris)
                 .toList();
       } else {
-        filtered = transactions;
+        filtered = todayTransactions;
       }
 
       return AsyncValue.data(filtered);

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/utils/dialog_utils.dart';
 import '../../../../models/product_model.dart';
 import '../../../../providers/product_provider.dart';
+import '../../../../providers/stock_provider.dart';
 import '../widgets/product_list_card.dart';
 import '../../widgets/owner_app_bar.dart';
 import '../../widgets/owner_bottom_nav.dart';
@@ -54,6 +55,10 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                 if (!mounted) return;
                 ref.invalidate(productsProvider);
                 ref.invalidate(productsByCategoryProvider);
+                ref.invalidate(filteredProductsProvider);
+                ref.invalidate(allStockItemsProvider);
+                ref.invalidate(criticalStockItemsProvider);
+                ref.invalidate(lowStockItemsProvider);
               },
             )
             .subscribe();
@@ -83,6 +88,10 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
       if (!mounted) return;
       ref.invalidate(productsProvider);
       ref.invalidate(productsByCategoryProvider);
+      ref.invalidate(filteredProductsProvider);
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(criticalStockItemsProvider);
+      ref.invalidate(lowStockItemsProvider);
       if (result is String) {
         AppDialogs.showStatusDialog(
           context,
@@ -117,7 +126,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
           );
         }).toList();
 
-    const categoryOrder = ['kukus_kecil', 'kukus_besar', 'mentai'];
+    const categoryOrder = ['mix', 'kukus_kecil', 'kukus_besar', 'mentai'];
     categories.sort((a, b) {
       final aIndex = categoryOrder.indexOf(a.id);
       final bIndex = categoryOrder.indexOf(b.id);
@@ -209,6 +218,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
       if (!mounted) return;
       ref.invalidate(productsProvider);
       ref.invalidate(productsByCategoryProvider);
+      ref.invalidate(filteredProductsProvider);
       if (result is String) {
         AppDialogs.showStatusDialog(
           context,
@@ -239,6 +249,8 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                 color: const Color(0xFFB71C1C),
                 onRefresh: () async {
                   ref.invalidate(productsProvider);
+                  ref.invalidate(productsByCategoryProvider);
+                  ref.invalidate(filteredProductsProvider);
                 },
                 child: ListView.builder(
                   controller: _scrollController,

@@ -137,6 +137,32 @@ class DamagedStockService {
     }
   }
 
+  /// Delete only the damaged-stock history row.
+  ///
+  /// This is housekeeping for the history table. Stock has already been
+  /// reduced when the report was created, so deleting the row must not change
+  /// current stock quantity.
+  Future<void> deleteDamagedStockLog({required int damagedId}) async {
+    try {
+      final currentLog =
+          await _supabaseService.client
+              .from('stok_rusak')
+              .select('id')
+              .eq('id', damagedId)
+              .maybeSingle();
+      if (currentLog == null) {
+        throw Exception('Riwayat stok rusak tidak ditemukan');
+      }
+
+      await _supabaseService.client
+          .from('stok_rusak')
+          .delete()
+          .eq('id', damagedId);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// Get total damaged stock by bahan
   Future<int> getTotalDamagedByBahan(String namaBahan) async {
     try {

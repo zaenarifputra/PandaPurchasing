@@ -11,10 +11,7 @@ import '../providers/cart_provider.dart';
 class OrderReviewSheet extends ConsumerWidget {
   final VoidCallback onLanjut;
 
-  const OrderReviewSheet({
-    super.key,
-    required this.onLanjut,
-  });
+  const OrderReviewSheet({super.key, required this.onLanjut});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,12 +197,12 @@ class OrderReviewSheet extends ConsumerWidget {
               children: [
                 // Minus button
                 _buildQtyButton(
-                  icon: item.quantity <= 1
-                      ? Icons.delete_outline_rounded
-                      : Icons.remove_rounded,
-                  color: item.quantity <= 1
-                      ? Colors.red[400]!
-                      : AppColors.primary,
+                  icon:
+                      item.quantity <= 1
+                          ? Icons.delete_outline_rounded
+                          : Icons.remove_rounded,
+                  color:
+                      item.quantity <= 1 ? Colors.red[400]! : AppColors.primary,
                   onTap: () {
                     ref
                         .read(cartProvider.notifier)
@@ -232,7 +229,9 @@ class OrderReviewSheet extends ConsumerWidget {
                   icon: Icons.add_rounded,
                   color: AppColors.primary,
                   onTap: () {
-                    ref.read(cartProvider.notifier).addItem(
+                    ref
+                        .read(cartProvider.notifier)
+                        .addItem(
                           item.product,
                           selectedBahan: item.selectedBahan,
                         );
@@ -261,7 +260,7 @@ class OrderReviewSheet extends ConsumerWidget {
                 ),
                 if (item.selectedBahan.isNotEmpty)
                   Text(
-                    item.selectedBahan.join(', '),
+                    _formatSelectedBahan(item.selectedBahan),
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontSize: 11,
                       color: AppColors.textSecondary,
@@ -289,6 +288,19 @@ class OrderReviewSheet extends ConsumerWidget {
     );
   }
 
+  String _formatSelectedBahan(List<String> bahan) {
+    final counts = <String, int>{};
+    for (final item in bahan) {
+      counts[item] = (counts[item] ?? 0) + 1;
+    }
+    return counts.entries
+        .map(
+          (entry) =>
+              entry.value > 1 ? '${entry.key} x${entry.value}' : entry.key,
+        )
+        .join(', ');
+  }
+
   Widget _buildQtyButton({
     required IconData icon,
     required Color color,
@@ -307,104 +319,105 @@ class OrderReviewSheet extends ConsumerWidget {
   void _showBatalkanDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Icon
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.orange[50],
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.warning_amber_rounded,
-                  color: Colors.orange[700],
-                  size: 40,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Batalkan Pesanan?',
-                style: AppTextStyles.heading2.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Semua item di keranjang akan dihapus.\nAnda yakin ingin membatalkan?',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: Colors.grey[600],
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              // Buttons row
-              Row(
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Kembali
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: BorderSide(color: Colors.grey[300]!),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        'Kembali',
-                        style: AppTextStyles.labelSemiBold.copyWith(
-                          fontSize: 14,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
+                  // Icon
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.orange[50],
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      color: Colors.orange[700],
+                      size: 40,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  // Ya, Batalkan
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        ref.read(cartProvider.notifier).clearCart();
-                        Navigator.pop(dialogContext); // close dialog
-                        // Sheet will auto-close because cart is empty
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red[600],
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        'Ya, Batalkan',
-                        style: AppTextStyles.labelSemiBold.copyWith(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
-                      ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Batalkan Pesanan?',
+                    style: AppTextStyles.heading2.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
                     ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Semua item di keranjang akan dihapus.\nAnda yakin ingin membatalkan?',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  // Buttons row
+                  Row(
+                    children: [
+                      // Kembali
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: BorderSide(color: Colors.grey[300]!),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Text(
+                            'Kembali',
+                            style: AppTextStyles.labelSemiBold.copyWith(
+                              fontSize: 14,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Ya, Batalkan
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            ref.read(cartProvider.notifier).clearCart();
+                            Navigator.pop(dialogContext); // close dialog
+                            // Sheet will auto-close because cart is empty
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red[600],
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Text(
+                            'Ya, Batalkan',
+                            style: AppTextStyles.labelSemiBold.copyWith(
+                              color: Colors.white,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
   }
 

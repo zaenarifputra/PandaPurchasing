@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/constants/route_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/service_providers.dart';
 import '../providers/ui_provider.dart';
 import 'pekerja_dashboard_screen.dart';
 import 'kasir_screen.dart';
@@ -14,6 +18,7 @@ import '../../../providers/product_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../providers/notification_provider.dart';
 import '../../settings/screens/settings_screen.dart';
+
 /// Shell screen yang membungkus semua tab Pekerja.
 /// Mengelola bottom navigation bar dan IndexedStack untuk
 /// 4 tab: Dashboard, Transaksi (Kasir), Riwayat, Produk.
@@ -22,8 +27,7 @@ class PekerjaShellScreen extends ConsumerStatefulWidget {
   const PekerjaShellScreen({super.key});
 
   @override
-  ConsumerState<PekerjaShellScreen> createState() =>
-      _PekerjaShellScreenState();
+  ConsumerState<PekerjaShellScreen> createState() => _PekerjaShellScreenState();
 }
 
 class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
@@ -39,7 +43,32 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ensureAuthRestored();
+    });
     _setupRealtimeListeners();
+  }
+
+  Future<void> _ensureAuthRestored() async {
+    if (ref.read(currentUserProvider) != null) return;
+
+    await ref
+        .read(authProvider.notifier)
+        .checkAuthStatus()
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
+    if (!mounted) return;
+
+    if (ref.read(currentUserProvider) == null) {
+      final hasLocalSession = await ref
+          .read(sessionServiceProvider)
+          .isSessionValid()
+          .timeout(const Duration(milliseconds: 800), onTimeout: () => false);
+      if (!mounted) return;
+
+      if (!hasLocalSession) {
+        context.go(RouteConstants.login);
+      }
+    }
   }
 
   void _setupRealtimeListeners() {
@@ -52,6 +81,8 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
           callback: (payload) {
             if (mounted) {
               ref.invalidate(allTransactionsProvider);
+              ref.invalidate(pekerjaNotificationsProvider);
+              ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
             }
           },
         )
@@ -63,6 +94,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
             if (mounted) {
               ref.invalidate(allStockItemsProvider);
               ref.invalidate(criticalStockItemsProvider);
+              ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
             }
           },
         )
@@ -74,6 +106,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
             if (mounted) {
               ref.invalidate(allStockItemsProvider);
               ref.invalidate(criticalStockItemsProvider);
+              ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
             }
           },
         )
@@ -85,6 +118,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
             if (mounted) {
               ref.invalidate(allStockItemsProvider);
               ref.invalidate(criticalStockItemsProvider);
+              ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
             }
           },
         )
@@ -95,6 +129,9 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
           callback: (payload) {
             if (mounted) {
               ref.invalidate(productsProvider);
+              ref.invalidate(productsByCategoryProvider);
+              ref.invalidate(filteredProductsProvider);
+              ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
             }
           },
         )
@@ -115,6 +152,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
           callback: (payload) {
             if (mounted) {
               ref.invalidate(pekerjaNotificationsProvider);
+              ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
             }
           },
         );
@@ -134,19 +172,18 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
     final selectedIndex = ref.watch(pekerjaShellIndexProvider);
 
     return Scaffold(
-      body: showSettings
-          ? SettingsScreen(
-              onBack: () {
-                ref.read(showSettingsProvider.notifier).state = false;
-              },
-            )
-          : showNotif
+      body:
+          showSettings
+              ? SettingsScreen(
+                onBack: () {
+                  ref.read(showSettingsProvider.notifier).state = false;
+                },
+              )
+              : showNotif
               ? const NotifikasiScreen()
-              : IndexedStack(
-                  index: selectedIndex,
-                  children: _screens,
-                ),
-      bottomNavigationBar: (showSettings || showNotif) ? null : _buildBottomNavigationBar(),
+              : IndexedStack(index: selectedIndex, children: _screens),
+      bottomNavigationBar:
+          (showSettings || showNotif) ? null : _buildBottomNavigationBar(),
     );
   }
 
@@ -227,9 +264,10 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary.withValues(alpha: 0.08)
-                : Colors.transparent,
+            color:
+                isSelected
+                    ? AppColors.primary.withValues(alpha: 0.08)
+                    : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -237,8 +275,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
             children: [
               Icon(
                 isSelected ? activeIcon : icon,
-                color:
-                    isSelected ? AppColors.primary : AppColors.textSecondary,
+                color: isSelected ? AppColors.primary : AppColors.textSecondary,
                 size: 24,
               ),
               const SizedBox(height: 4),
@@ -246,8 +283,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
                 label,
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontSize: 11,
-                  fontWeight:
-                      isSelected ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                   color:
                       isSelected ? AppColors.primary : AppColors.textSecondary,
                 ),

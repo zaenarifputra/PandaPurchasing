@@ -16,6 +16,7 @@ void showPekerjaProfileBottomSheet(
 ) {
   // Get current user from provider if not provided
   final user = currentUser ?? ref.read(currentUserProvider);
+  final rootContext = context;
 
   showModalBottomSheet(
     context: context,
@@ -24,7 +25,7 @@ void showPekerjaProfileBottomSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (context) {
+    builder: (sheetContext) {
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -41,13 +42,13 @@ void showPekerjaProfileBottomSheet(
                 ),
               ),
               const SizedBox(height: 24),
-              // Avatar
+              // Avatar with profile image
               Container(
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
                   shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.primary, width: 3),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.primary.withValues(alpha: 0.2),
@@ -56,7 +57,12 @@ void showPekerjaProfileBottomSheet(
                     ),
                   ],
                 ),
-                child: const Icon(Icons.person, color: Colors.white, size: 36),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/image-profile.png',
+                    fit: BoxFit.cover,
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               // Name
@@ -111,7 +117,7 @@ void showPekerjaProfileBottomSheet(
                 icon: Icons.settings_outlined,
                 title: 'Pengaturan Profil',
                 onTap: () {
-                  Navigator.pop(context); // Close bottom sheet
+                  Navigator.pop(sheetContext); // Close bottom sheet
                   ref.read(showSettingsProvider.notifier).state = true;
                 },
               ),
@@ -122,7 +128,7 @@ void showPekerjaProfileBottomSheet(
                 icon: Icons.help_outline,
                 title: 'Bantuan',
                 onTap: () {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                   // TODO: Navigate to help screen
                 },
               ),
@@ -134,8 +140,12 @@ void showPekerjaProfileBottomSheet(
                 title: 'Keluar',
                 isDestructive: true,
                 onTap: () {
-                  Navigator.pop(context);
-                  _showLogoutConfirmation(context, ref);
+                  Navigator.pop(sheetContext);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (rootContext.mounted) {
+                      _showLogoutConfirmation(rootContext, ref);
+                    }
+                  });
                 },
               ),
               const SizedBox(height: 16),
@@ -205,56 +215,144 @@ Widget _buildBottomSheetMenuItem({
 void _showLogoutConfirmation(BuildContext context, WidgetRef ref) {
   showDialog(
     context: context,
-    builder:
-        (dialogContext) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Text(
-            'Keluar',
-            style: AppTextStyles.heading1.copyWith(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: Text(
-            'Apakah Anda yakin ingin keluar dari aplikasi?',
-            style: AppTextStyles.bodyMedium,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(
-                'Batal',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      var isLoggingOut = false;
+
+      return StatefulBuilder(
+        builder:
+            (dialogContext, setDialogState) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFFEBEE),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.logout_rounded,
+                          color: Color(0xFFB71C1C),
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        'Keluar Sesi',
+                        style: AppTextStyles.heading1.copyWith(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Anda akan keluar dari akun pekerja di perangkat ini.',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                          height: 1.45,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 46,
+                              child: OutlinedButton(
+                                onPressed:
+                                    isLoggingOut
+                                        ? null
+                                        : () => Navigator.pop(dialogContext),
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(color: Colors.grey.shade300),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Batal',
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: SizedBox(
+                              height: 46,
+                              child: ElevatedButton(
+                                onPressed:
+                                    isLoggingOut
+                                        ? null
+                                        : () async {
+                                          final router = GoRouter.of(context);
+                                          setDialogState(
+                                            () => isLoggingOut = true,
+                                          );
+                                          await ref
+                                              .read(authProvider.notifier)
+                                              .logout();
+                                          if (dialogContext.mounted) {
+                                            Navigator.pop(dialogContext);
+                                          }
+                                          router.go(RouteConstants.login);
+                                        },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFB71C1C),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child:
+                                    isLoggingOut
+                                        ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                        : Text(
+                                          'Keluar',
+                                          style: AppTextStyles.bodyMedium
+                                              .copyWith(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                        ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(dialogContext);
-                await ref.read(authProvider.notifier).logout();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Logout berhasil'),
-                      backgroundColor: AppColors.success,
-                    ),
-                  );
-                  context.go(RouteConstants.login);
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Text('Keluar'),
-            ),
-          ],
-        ),
+      );
+    },
   );
 }

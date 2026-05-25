@@ -7,6 +7,10 @@ final showNotifikasiProvider = StateProvider<bool>((ref) => false);
 /// Provider untuk mengontrol visibility halaman settings.
 final showSettingsProvider = StateProvider<bool>((ref) => false);
 
+/// Provider tanda merah lonceng notifikasi pekerja.
+/// Dibuat global supaya status terbaca sama di Dashboard, Kasir, Riwayat, dan Produk.
+final pekerjaNotificationBadgeProvider = StateProvider<bool>((ref) => false);
+
 /// Provider untuk memastikan notifikasi selamat datang hanya muncul sekali per sesi login.
 final hasShownWelcomeProvider = StateProvider<bool>((ref) => false);
 

@@ -47,6 +47,7 @@ const _$StockUnitEnumMap = {
   StockUnit.pcs: 'pcs',
   StockUnit.liter: 'liter',
   StockUnit.botol: 'botol',
+  StockUnit.porsi: 'porsi',
   StockUnit.pack: 'pack',
 };
 

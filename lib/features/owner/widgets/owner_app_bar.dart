@@ -51,6 +51,12 @@ class OwnerNotificationBadgeNotifier extends StateNotifier<bool> {
           callback: (_) => markUnread(),
         )
         .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'stok_bahan',
+          callback: (_) => markUnread(),
+        )
+        .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',
           table: 'app_notifications',
@@ -149,8 +155,9 @@ class _OwnerAppBarState extends ConsumerState<OwnerAppBar> {
               width: 40.w,
               height: 40.w,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF0F1),
+                color: Colors.white,
                 shape: BoxShape.circle,
+                border: Border.all(color: _primaryRed, width: 2),
                 boxShadow: [
                   BoxShadow(
                     color: _primaryRed.withValues(alpha: 0.12),
@@ -159,12 +166,12 @@ class _OwnerAppBarState extends ConsumerState<OwnerAppBar> {
                   ),
                 ],
               ),
-              child: ClipOval(
-                child: Padding(
-                  padding: EdgeInsets.all(6.w),
+              child: Padding(
+                padding: EdgeInsets.all(1.w),
+                child: ClipOval(
                   child: Image.asset(
-                    'assets/images/panda_mascot.png',
-                    fit: BoxFit.contain,
+                    'assets/images/image-profile.png',
+                    fit: BoxFit.cover,
                   ),
                 ),
               ),
