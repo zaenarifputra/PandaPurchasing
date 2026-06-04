@@ -192,13 +192,24 @@ class TransactionDetailModal extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      item.productName,
+                                      item.productName + (item.catatan != null ? ' (${item.catatan})' : ''),
                                       style: GoogleFonts.lexend(
                                         fontSize: 14.sp,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.black,
                                       ),
                                     ),
+                                    if (item.selectedBahan.isNotEmpty)
+                                      Padding(
+                                        padding: EdgeInsets.only(top: 2.h),
+                                        child: Text(
+                                          'Bahan: ${_formatSelectedBahan(item.selectedBahan)}',
+                                          style: GoogleFonts.lexend(
+                                            fontSize: 11.sp,
+                                            color: Colors.grey[600],
+                                          ),
+                                        ),
+                                      ),
                                     Text(
                                       'Rp ${NumberFormat('#,###', 'id_ID').format(item.pricePerItem)} / item',
                                       style: GoogleFonts.lexend(
@@ -423,5 +434,18 @@ class TransactionDetailModal extends ConsumerWidget {
             ],
           ),
     );
+  }
+
+  String _formatSelectedBahan(List<String> bahan) {
+    final counts = <String, int>{};
+    for (final item in bahan) {
+      counts[item] = (counts[item] ?? 0) + 1;
+    }
+    return counts.entries
+        .map(
+          (entry) =>
+              entry.value > 1 ? '${entry.key} x${entry.value}' : entry.key,
+        )
+        .join(', ');
   }
 }

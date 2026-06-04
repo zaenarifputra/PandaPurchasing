@@ -27,23 +27,50 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
 
   String? _selectedItemId;
   int _jumlah = 10;
-  String _satuan = 'Porsi';
   bool _isManualEntry = false;
   String _searchQuery = '';
+  String _selectedCategory = 'Semua';
 
   static const Color _primaryRed = Color(0xFFB71C1C);
   static const Color _lightPink = Color(0xFFFFF7F9);
   static const Color _textPrimary = Color(0xFF201A1A);
   static const Color _textSecondary = Color(0xFF534341);
 
+  List<String> get _categories {
+    final cats = <String>{'Semua'};
+    for (final item in widget.availableItems) {
+      // Infer category from satuan: pcs-like → Barang, else Dimsum
+      final cat = _inferCategory(item);
+      cats.add(cat);
+    }
+    return cats.toList();
+  }
+
+  String _inferCategory(RestockItem item) {
+    final name = item.nama.toLowerCase();
+    const barangKeywords = [
+      'sumpit', 'sendok', 'garpu', 'sedotan', 'cup', 'gelas', 'mika',
+      'box', 'dus', 'kotak', 'kantong', 'plastik', 'tisu', 'tissue',
+      'stiker', 'label', 'piring', 'mangkuk', 'tutup',
+    ];
+    if (barangKeywords.any((kw) => name.contains(kw))) return 'Barang';
+    return 'Dimsum';
+  }
+
   List<RestockItem> get _filteredItems {
-    if (_searchQuery.isEmpty) return widget.availableItems;
-    return widget.availableItems
-        .where(
-          (item) =>
-              item.nama.toLowerCase().contains(_searchQuery.toLowerCase()),
-        )
-        .toList();
+    var items = widget.availableItems;
+    if (_selectedCategory != 'Semua') {
+      items = items.where((item) => _inferCategory(item) == _selectedCategory).toList();
+    }
+    if (_searchQuery.isNotEmpty) {
+      items = items
+          .where(
+            (item) =>
+                item.nama.toLowerCase().contains(_searchQuery.toLowerCase()),
+          )
+          .toList();
+    }
+    return items;
   }
 
   void _onTambahPressed() {
@@ -63,7 +90,7 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
         id: 'manual_${DateTime.now().millisecondsSinceEpoch}',
         nama: namaManual,
         sisaStok: 0,
-        satuan: _satuan == 'Porsi' ? 'porsi' : 'pcs',
+        satuan: 'pcs',
         jumlahRestock: _jumlah,
         isFromMenu: false,
       );
@@ -168,6 +195,36 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
               ),
               SizedBox(height: 10.h),
 
+              // Category filter dropdown
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 12.w),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F5F5),
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedCategory,
+                    isExpanded: true,
+                    icon: Icon(Icons.keyboard_arrow_down, color: _textSecondary, size: 20.sp),
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      color: _textPrimary,
+                    ),
+                    items: _categories.map((cat) {
+                      return DropdownMenuItem(
+                        value: cat,
+                        child: Text(cat),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedCategory = val);
+                    },
+                  ),
+                ),
+              ),
+              SizedBox(height: 10.h),
+
               // Search bar
               Container(
                 decoration: BoxDecoration(
@@ -192,6 +249,19 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                       color: const Color(0xFF9E9E9E),
                       size: 20.sp,
                     ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? GestureDetector(
+                            onTap: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                            child: Icon(
+                              Icons.close,
+                              color: const Color(0xFF9E9E9E),
+                              size: 18.sp,
+                            ),
+                          )
+                        : null,
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: 16.w,
@@ -202,15 +272,23 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
               ),
               SizedBox(height: 12.h),
 
-              // Filter chips - menu items
-              SizedBox(
-                height: 36.h,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _filteredItems.length,
-                  separatorBuilder: (_, __) => SizedBox(width: 8.w),
-                  itemBuilder: (context, index) {
-                    final item = _filteredItems[index];
+              // Filtered items - show as Wrap chips
+              if (_filteredItems.isEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12.h),
+                  child: Text(
+                    'Tidak ada item ditemukan',
+                    style: GoogleFonts.lexend(
+                      fontSize: 12.sp,
+                      color: const Color(0xFF9E9E9E),
+                    ),
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: 8.w,
+                  runSpacing: 8.h,
+                  children: _filteredItems.map((item) {
                     final isSelected = _selectedItemId == item.id;
                     return GestureDetector(
                       onTap: () {
@@ -223,7 +301,7 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                         duration: const Duration(milliseconds: 200),
                         padding: EdgeInsets.symmetric(
                           horizontal: 14.w,
-                          vertical: 6.h,
+                          vertical: 8.h,
                         ),
                         decoration: BoxDecoration(
                           color: isSelected
@@ -237,6 +315,7 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                           ),
                         ),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             if (isSelected) ...[
                               Icon(
@@ -261,9 +340,8 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                         ),
                       ),
                     );
-                  },
+                  }).toList(),
                 ),
-              ),
               SizedBox(height: 20.h),
 
               // Divider OR
@@ -470,7 +548,7 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                   ),
                   SizedBox(width: 16.w),
 
-                  // Satuan
+                  // Satuan (fixed to Pcs)
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -490,11 +568,21 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
                             color: const Color(0xFFF5F5F5),
                             borderRadius: BorderRadius.circular(12.r),
                           ),
-                          child: Row(
-                            children: [
-                              _buildSatuanOption('Porsi'),
-                              _buildSatuanOption('Pcs'),
-                            ],
+                          child: Container(
+                            padding: EdgeInsets.symmetric(vertical: 10.h),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFB71C1C),
+                              borderRadius: BorderRadius.circular(8.r),
+                            ),
+                            child: Text(
+                              'Pcs',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.lexend(
+                                fontSize: 13.sp,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -567,29 +655,4 @@ class _TambahStokBaruSheetState extends State<TambahStokBaruSheet> {
     );
   }
 
-  Widget _buildSatuanOption(String label) {
-    final isSelected = _satuan == label;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _satuan = label),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: EdgeInsets.symmetric(vertical: 10.h),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFB71C1C) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8.r),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.lexend(
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-              color: isSelected ? Colors.white : const Color(0xFF534341),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

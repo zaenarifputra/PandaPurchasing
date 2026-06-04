@@ -24,7 +24,9 @@ mixin _$TransactionItem {
   String get productName => throw _privateConstructorUsedError;
   int get quantity => throw _privateConstructorUsedError;
   int get pricePerItem => throw _privateConstructorUsedError;
-  List<String> get selectedBahan => throw _privateConstructorUsedError;
+  List<String> get selectedBahan =>
+      throw _privateConstructorUsedError; // untuk mix products
+  String? get catatan => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
@@ -43,7 +45,8 @@ abstract class $TransactionItemCopyWith<$Res> {
       String productName,
       int quantity,
       int pricePerItem,
-      List<String> selectedBahan});
+      List<String> selectedBahan,
+      String? catatan});
 }
 
 /// @nodoc
@@ -64,6 +67,7 @@ class _$TransactionItemCopyWithImpl<$Res, $Val extends TransactionItem>
     Object? quantity = null,
     Object? pricePerItem = null,
     Object? selectedBahan = null,
+    Object? catatan = freezed,
   }) {
     return _then(_value.copyWith(
       productId: null == productId
@@ -86,6 +90,10 @@ class _$TransactionItemCopyWithImpl<$Res, $Val extends TransactionItem>
           ? _value.selectedBahan
           : selectedBahan // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      catatan: freezed == catatan
+          ? _value.catatan
+          : catatan // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -103,7 +111,8 @@ abstract class _$$TransactionItemImplCopyWith<$Res>
       String productName,
       int quantity,
       int pricePerItem,
-      List<String> selectedBahan});
+      List<String> selectedBahan,
+      String? catatan});
 }
 
 /// @nodoc
@@ -122,6 +131,7 @@ class __$$TransactionItemImplCopyWithImpl<$Res>
     Object? quantity = null,
     Object? pricePerItem = null,
     Object? selectedBahan = null,
+    Object? catatan = freezed,
   }) {
     return _then(_$TransactionItemImpl(
       productId: null == productId
@@ -144,6 +154,10 @@ class __$$TransactionItemImplCopyWithImpl<$Res>
           ? _value._selectedBahan
           : selectedBahan // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      catatan: freezed == catatan
+          ? _value.catatan
+          : catatan // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -156,7 +170,8 @@ class _$TransactionItemImpl implements _TransactionItem {
       required this.productName,
       required this.quantity,
       required this.pricePerItem,
-      final List<String> selectedBahan = const []})
+      final List<String> selectedBahan = const [],
+      this.catatan})
       : _selectedBahan = selectedBahan;
 
   factory _$TransactionItemImpl.fromJson(Map<String, dynamic> json) =>
@@ -179,9 +194,13 @@ class _$TransactionItemImpl implements _TransactionItem {
     return EqualUnmodifiableListView(_selectedBahan);
   }
 
+// untuk mix products
+  @override
+  final String? catatan;
+
   @override
   String toString() {
-    return 'TransactionItem(productId: $productId, productName: $productName, quantity: $quantity, pricePerItem: $pricePerItem, selectedBahan: $selectedBahan)';
+    return 'TransactionItem(productId: $productId, productName: $productName, quantity: $quantity, pricePerItem: $pricePerItem, selectedBahan: $selectedBahan, catatan: $catatan)';
   }
 
   @override
@@ -198,13 +217,20 @@ class _$TransactionItemImpl implements _TransactionItem {
             (identical(other.pricePerItem, pricePerItem) ||
                 other.pricePerItem == pricePerItem) &&
             const DeepCollectionEquality()
-                .equals(other._selectedBahan, _selectedBahan));
+                .equals(other._selectedBahan, _selectedBahan) &&
+            (identical(other.catatan, catatan) || other.catatan == catatan));
   }
 
   @JsonKey(ignore: true)
   @override
-  int get hashCode => Object.hash(runtimeType, productId, productName, quantity,
-      pricePerItem, const DeepCollectionEquality().hash(_selectedBahan));
+  int get hashCode => Object.hash(
+      runtimeType,
+      productId,
+      productName,
+      quantity,
+      pricePerItem,
+      const DeepCollectionEquality().hash(_selectedBahan),
+      catatan);
 
   @JsonKey(ignore: true)
   @override
@@ -227,7 +253,8 @@ abstract class _TransactionItem implements TransactionItem {
       required final String productName,
       required final int quantity,
       required final int pricePerItem,
-      final List<String> selectedBahan}) = _$TransactionItemImpl;
+      final List<String> selectedBahan,
+      final String? catatan}) = _$TransactionItemImpl;
 
   factory _TransactionItem.fromJson(Map<String, dynamic> json) =
       _$TransactionItemImpl.fromJson;
@@ -242,6 +269,8 @@ abstract class _TransactionItem implements TransactionItem {
   int get pricePerItem;
   @override
   List<String> get selectedBahan;
+  @override // untuk mix products
+  String? get catatan;
   @override
   @JsonKey(ignore: true)
   _$$TransactionItemImplCopyWith<_$TransactionItemImpl> get copyWith =>

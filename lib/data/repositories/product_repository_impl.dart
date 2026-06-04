@@ -240,7 +240,7 @@ class ProductRepositoryImpl implements ProductRepository {
               ]
               : [],
       portionSize: _getPortionSize(tipe, description, isMix: varian == 'mix'),
-      stockUnit: json['stock_unit']?.toString() ?? 'porsi',
+      stockUnit: json['stock_unit']?.toString() ?? 'pcs',
       stockCategory: json['stock_category']?.toString() ?? 'Dimsum',
     );
   }

@@ -7,11 +7,12 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
   CartNotifier() : super([]);
 
   /// Tambah produk ke keranjang. Jika sudah ada, tambah quantity.
-  void addItem(Product product, {List<String> selectedBahan = const []}) {
+  void addItem(Product product, {List<String> selectedBahan = const [], String? catatan}) {
     final normalizedSelection = [...selectedBahan]..sort();
     final index = state.indexWhere(
       (item) =>
           item.product.id == product.id &&
+          item.catatan == catatan &&
           _sameSelection(item.selectedBahan, normalizedSelection),
     );
     if (index >= 0) {
@@ -24,7 +25,7 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
     } else {
       state = [
         ...state,
-        CartItem(product: product, selectedBahan: normalizedSelection),
+        CartItem(product: product, selectedBahan: normalizedSelection, catatan: catatan),
       ];
     }
   }
@@ -39,12 +40,15 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
   }
 
   /// Kurangi quantity. Hapus jika quantity menjadi 0.
-  void decrementItem(String productId) {
-    final index = state.indexWhere((item) => item.product.id == productId);
+  void decrementItem(String productId, {String? catatan, List<String>? selectedBahan}) {
+    final index = state.indexWhere((item) =>
+        item.product.id == productId &&
+        item.catatan == catatan &&
+        (selectedBahan == null || _sameSelection(item.selectedBahan, selectedBahan)));
     if (index < 0) return;
 
     if (state[index].quantity <= 1) {
-      removeItem(productId);
+      removeItem(productId, catatan: catatan, selectedBahan: selectedBahan);
     } else {
       final updated = [...state];
       updated[index] = updated[index].copyWith(
@@ -55,8 +59,11 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
   }
 
   /// Hapus produk dari keranjang
-  void removeItem(String productId) {
-    state = state.where((item) => item.product.id != productId).toList();
+  void removeItem(String productId, {String? catatan, List<String>? selectedBahan}) {
+    state = state.where((item) =>
+        !(item.product.id == productId &&
+          item.catatan == catatan &&
+          (selectedBahan == null || _sameSelection(item.selectedBahan, selectedBahan)))).toList();
   }
 
   /// Ubah quantity secara langsung

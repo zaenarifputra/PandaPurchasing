@@ -12,8 +12,7 @@ part of 'product_model.dart';
 T _$identity<T>(T value) => value;
 
 final _privateConstructorUsedError = UnsupportedError(
-  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
-);
+    'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models');
 
 ProductCategory _$ProductCategoryFromJson(Map<String, dynamic> json) {
   return _ProductCategory.fromJson(json);
@@ -34,9 +33,8 @@ mixin _$ProductCategory {
 /// @nodoc
 abstract class $ProductCategoryCopyWith<$Res> {
   factory $ProductCategoryCopyWith(
-    ProductCategory value,
-    $Res Function(ProductCategory) then,
-  ) = _$ProductCategoryCopyWithImpl<$Res, ProductCategory>;
+          ProductCategory value, $Res Function(ProductCategory) then) =
+      _$ProductCategoryCopyWithImpl<$Res, ProductCategory>;
   @useResult
   $Res call({String id, String name, List<Product> products});
 }
@@ -53,37 +51,34 @@ class _$ProductCategoryCopyWithImpl<$Res, $Val extends ProductCategory>
 
   @pragma('vm:prefer-inline')
   @override
-  $Res call({Object? id = null, Object? name = null, Object? products = null}) {
-    return _then(
-      _value.copyWith(
-            id:
-                null == id
-                    ? _value.id
-                    : id // ignore: cast_nullable_to_non_nullable
-                        as String,
-            name:
-                null == name
-                    ? _value.name
-                    : name // ignore: cast_nullable_to_non_nullable
-                        as String,
-            products:
-                null == products
-                    ? _value.products
-                    : products // ignore: cast_nullable_to_non_nullable
-                        as List<Product>,
-          )
-          as $Val,
-    );
+  $Res call({
+    Object? id = null,
+    Object? name = null,
+    Object? products = null,
+  }) {
+    return _then(_value.copyWith(
+      id: null == id
+          ? _value.id
+          : id // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _value.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      products: null == products
+          ? _value.products
+          : products // ignore: cast_nullable_to_non_nullable
+              as List<Product>,
+    ) as $Val);
   }
 }
 
 /// @nodoc
 abstract class _$$ProductCategoryImplCopyWith<$Res>
     implements $ProductCategoryCopyWith<$Res> {
-  factory _$$ProductCategoryImplCopyWith(
-    _$ProductCategoryImpl value,
-    $Res Function(_$ProductCategoryImpl) then,
-  ) = __$$ProductCategoryImplCopyWithImpl<$Res>;
+  factory _$$ProductCategoryImplCopyWith(_$ProductCategoryImpl value,
+          $Res Function(_$ProductCategoryImpl) then) =
+      __$$ProductCategoryImplCopyWithImpl<$Res>;
   @override
   @useResult
   $Res call({String id, String name, List<Product> products});
@@ -94,43 +89,41 @@ class __$$ProductCategoryImplCopyWithImpl<$Res>
     extends _$ProductCategoryCopyWithImpl<$Res, _$ProductCategoryImpl>
     implements _$$ProductCategoryImplCopyWith<$Res> {
   __$$ProductCategoryImplCopyWithImpl(
-    _$ProductCategoryImpl _value,
-    $Res Function(_$ProductCategoryImpl) _then,
-  ) : super(_value, _then);
+      _$ProductCategoryImpl _value, $Res Function(_$ProductCategoryImpl) _then)
+      : super(_value, _then);
 
   @pragma('vm:prefer-inline')
   @override
-  $Res call({Object? id = null, Object? name = null, Object? products = null}) {
-    return _then(
-      _$ProductCategoryImpl(
-        id:
-            null == id
-                ? _value.id
-                : id // ignore: cast_nullable_to_non_nullable
-                    as String,
-        name:
-            null == name
-                ? _value.name
-                : name // ignore: cast_nullable_to_non_nullable
-                    as String,
-        products:
-            null == products
-                ? _value._products
-                : products // ignore: cast_nullable_to_non_nullable
-                    as List<Product>,
-      ),
-    );
+  $Res call({
+    Object? id = null,
+    Object? name = null,
+    Object? products = null,
+  }) {
+    return _then(_$ProductCategoryImpl(
+      id: null == id
+          ? _value.id
+          : id // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _value.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      products: null == products
+          ? _value._products
+          : products // ignore: cast_nullable_to_non_nullable
+              as List<Product>,
+    ));
   }
 }
 
 /// @nodoc
 @JsonSerializable()
 class _$ProductCategoryImpl implements _ProductCategory {
-  const _$ProductCategoryImpl({
-    required this.id,
-    required this.name,
-    final List<Product> products = const [],
-  }) : _products = products;
+  const _$ProductCategoryImpl(
+      {required this.id,
+      required this.name,
+      final List<Product> products = const []})
+      : _products = products;
 
   factory _$ProductCategoryImpl.fromJson(Map<String, dynamic> json) =>
       _$$ProductCategoryImplFromJson(json);
@@ -166,33 +159,28 @@ class _$ProductCategoryImpl implements _ProductCategory {
   @JsonKey(ignore: true)
   @override
   int get hashCode => Object.hash(
-    runtimeType,
-    id,
-    name,
-    const DeepCollectionEquality().hash(_products),
-  );
+      runtimeType, id, name, const DeepCollectionEquality().hash(_products));
 
   @JsonKey(ignore: true)
   @override
   @pragma('vm:prefer-inline')
   _$$ProductCategoryImplCopyWith<_$ProductCategoryImpl> get copyWith =>
       __$$ProductCategoryImplCopyWithImpl<_$ProductCategoryImpl>(
-        this,
-        _$identity,
-      );
+          this, _$identity);
 
   @override
   Map<String, dynamic> toJson() {
-    return _$$ProductCategoryImplToJson(this);
+    return _$$ProductCategoryImplToJson(
+      this,
+    );
   }
 }
 
 abstract class _ProductCategory implements ProductCategory {
-  const factory _ProductCategory({
-    required final String id,
-    required final String name,
-    final List<Product> products,
-  }) = _$ProductCategoryImpl;
+  const factory _ProductCategory(
+      {required final String id,
+      required final String name,
+      final List<Product> products}) = _$ProductCategoryImpl;
 
   factory _ProductCategory.fromJson(Map<String, dynamic> json) =
       _$ProductCategoryImpl.fromJson;
@@ -242,21 +230,20 @@ abstract class $ProductCopyWith<$Res> {
   factory $ProductCopyWith(Product value, $Res Function(Product) then) =
       _$ProductCopyWithImpl<$Res, Product>;
   @useResult
-  $Res call({
-    String id,
-    String name,
-    String categoryId,
-    String categoryName,
-    String description,
-    int price,
-    int portionSize,
-    String stockUnit,
-    String stockCategory,
-    bool isAvailable,
-    bool isMix,
-    List<String> availableBahan,
-    String? imageUrl,
-  });
+  $Res call(
+      {String id,
+      String name,
+      String categoryId,
+      String categoryName,
+      String description,
+      int price,
+      int portionSize,
+      String stockUnit,
+      String stockCategory,
+      bool isAvailable,
+      bool isMix,
+      List<String> availableBahan,
+      String? imageUrl});
 }
 
 /// @nodoc
@@ -286,102 +273,84 @@ class _$ProductCopyWithImpl<$Res, $Val extends Product>
     Object? availableBahan = null,
     Object? imageUrl = freezed,
   }) {
-    return _then(
-      _value.copyWith(
-            id:
-                null == id
-                    ? _value.id
-                    : id // ignore: cast_nullable_to_non_nullable
-                        as String,
-            name:
-                null == name
-                    ? _value.name
-                    : name // ignore: cast_nullable_to_non_nullable
-                        as String,
-            categoryId:
-                null == categoryId
-                    ? _value.categoryId
-                    : categoryId // ignore: cast_nullable_to_non_nullable
-                        as String,
-            categoryName:
-                null == categoryName
-                    ? _value.categoryName
-                    : categoryName // ignore: cast_nullable_to_non_nullable
-                        as String,
-            description:
-                null == description
-                    ? _value.description
-                    : description // ignore: cast_nullable_to_non_nullable
-                        as String,
-            price:
-                null == price
-                    ? _value.price
-                    : price // ignore: cast_nullable_to_non_nullable
-                        as int,
-            portionSize:
-                null == portionSize
-                    ? _value.portionSize
-                    : portionSize // ignore: cast_nullable_to_non_nullable
-                        as int,
-            stockUnit:
-                null == stockUnit
-                    ? _value.stockUnit
-                    : stockUnit // ignore: cast_nullable_to_non_nullable
-                        as String,
-            stockCategory:
-                null == stockCategory
-                    ? _value.stockCategory
-                    : stockCategory // ignore: cast_nullable_to_non_nullable
-                        as String,
-            isAvailable:
-                null == isAvailable
-                    ? _value.isAvailable
-                    : isAvailable // ignore: cast_nullable_to_non_nullable
-                        as bool,
-            isMix:
-                null == isMix
-                    ? _value.isMix
-                    : isMix // ignore: cast_nullable_to_non_nullable
-                        as bool,
-            availableBahan:
-                null == availableBahan
-                    ? _value.availableBahan
-                    : availableBahan // ignore: cast_nullable_to_non_nullable
-                        as List<String>,
-            imageUrl:
-                freezed == imageUrl
-                    ? _value.imageUrl
-                    : imageUrl // ignore: cast_nullable_to_non_nullable
-                        as String?,
-          )
-          as $Val,
-    );
+    return _then(_value.copyWith(
+      id: null == id
+          ? _value.id
+          : id // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _value.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      categoryId: null == categoryId
+          ? _value.categoryId
+          : categoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      categoryName: null == categoryName
+          ? _value.categoryName
+          : categoryName // ignore: cast_nullable_to_non_nullable
+              as String,
+      description: null == description
+          ? _value.description
+          : description // ignore: cast_nullable_to_non_nullable
+              as String,
+      price: null == price
+          ? _value.price
+          : price // ignore: cast_nullable_to_non_nullable
+              as int,
+      portionSize: null == portionSize
+          ? _value.portionSize
+          : portionSize // ignore: cast_nullable_to_non_nullable
+              as int,
+      stockUnit: null == stockUnit
+          ? _value.stockUnit
+          : stockUnit // ignore: cast_nullable_to_non_nullable
+              as String,
+      stockCategory: null == stockCategory
+          ? _value.stockCategory
+          : stockCategory // ignore: cast_nullable_to_non_nullable
+              as String,
+      isAvailable: null == isAvailable
+          ? _value.isAvailable
+          : isAvailable // ignore: cast_nullable_to_non_nullable
+              as bool,
+      isMix: null == isMix
+          ? _value.isMix
+          : isMix // ignore: cast_nullable_to_non_nullable
+              as bool,
+      availableBahan: null == availableBahan
+          ? _value.availableBahan
+          : availableBahan // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      imageUrl: freezed == imageUrl
+          ? _value.imageUrl
+          : imageUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ) as $Val);
   }
 }
 
 /// @nodoc
 abstract class _$$ProductImplCopyWith<$Res> implements $ProductCopyWith<$Res> {
   factory _$$ProductImplCopyWith(
-    _$ProductImpl value,
-    $Res Function(_$ProductImpl) then,
-  ) = __$$ProductImplCopyWithImpl<$Res>;
+          _$ProductImpl value, $Res Function(_$ProductImpl) then) =
+      __$$ProductImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({
-    String id,
-    String name,
-    String categoryId,
-    String categoryName,
-    String description,
-    int price,
-    int portionSize,
-    String stockUnit,
-    String stockCategory,
-    bool isAvailable,
-    bool isMix,
-    List<String> availableBahan,
-    String? imageUrl,
-  });
+  $Res call(
+      {String id,
+      String name,
+      String categoryId,
+      String categoryName,
+      String description,
+      int price,
+      int portionSize,
+      String stockUnit,
+      String stockCategory,
+      bool isAvailable,
+      bool isMix,
+      List<String> availableBahan,
+      String? imageUrl});
 }
 
 /// @nodoc
@@ -389,9 +358,8 @@ class __$$ProductImplCopyWithImpl<$Res>
     extends _$ProductCopyWithImpl<$Res, _$ProductImpl>
     implements _$$ProductImplCopyWith<$Res> {
   __$$ProductImplCopyWithImpl(
-    _$ProductImpl _value,
-    $Res Function(_$ProductImpl) _then,
-  ) : super(_value, _then);
+      _$ProductImpl _value, $Res Function(_$ProductImpl) _then)
+      : super(_value, _then);
 
   @pragma('vm:prefer-inline')
   @override
@@ -410,96 +378,81 @@ class __$$ProductImplCopyWithImpl<$Res>
     Object? availableBahan = null,
     Object? imageUrl = freezed,
   }) {
-    return _then(
-      _$ProductImpl(
-        id:
-            null == id
-                ? _value.id
-                : id // ignore: cast_nullable_to_non_nullable
-                    as String,
-        name:
-            null == name
-                ? _value.name
-                : name // ignore: cast_nullable_to_non_nullable
-                    as String,
-        categoryId:
-            null == categoryId
-                ? _value.categoryId
-                : categoryId // ignore: cast_nullable_to_non_nullable
-                    as String,
-        categoryName:
-            null == categoryName
-                ? _value.categoryName
-                : categoryName // ignore: cast_nullable_to_non_nullable
-                    as String,
-        description:
-            null == description
-                ? _value.description
-                : description // ignore: cast_nullable_to_non_nullable
-                    as String,
-        price:
-            null == price
-                ? _value.price
-                : price // ignore: cast_nullable_to_non_nullable
-                    as int,
-        portionSize:
-            null == portionSize
-                ? _value.portionSize
-                : portionSize // ignore: cast_nullable_to_non_nullable
-                    as int,
-        stockUnit:
-            null == stockUnit
-                ? _value.stockUnit
-                : stockUnit // ignore: cast_nullable_to_non_nullable
-                    as String,
-        stockCategory:
-            null == stockCategory
-                ? _value.stockCategory
-                : stockCategory // ignore: cast_nullable_to_non_nullable
-                    as String,
-        isAvailable:
-            null == isAvailable
-                ? _value.isAvailable
-                : isAvailable // ignore: cast_nullable_to_non_nullable
-                    as bool,
-        isMix:
-            null == isMix
-                ? _value.isMix
-                : isMix // ignore: cast_nullable_to_non_nullable
-                    as bool,
-        availableBahan:
-            null == availableBahan
-                ? _value._availableBahan
-                : availableBahan // ignore: cast_nullable_to_non_nullable
-                    as List<String>,
-        imageUrl:
-            freezed == imageUrl
-                ? _value.imageUrl
-                : imageUrl // ignore: cast_nullable_to_non_nullable
-                    as String?,
-      ),
-    );
+    return _then(_$ProductImpl(
+      id: null == id
+          ? _value.id
+          : id // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _value.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      categoryId: null == categoryId
+          ? _value.categoryId
+          : categoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      categoryName: null == categoryName
+          ? _value.categoryName
+          : categoryName // ignore: cast_nullable_to_non_nullable
+              as String,
+      description: null == description
+          ? _value.description
+          : description // ignore: cast_nullable_to_non_nullable
+              as String,
+      price: null == price
+          ? _value.price
+          : price // ignore: cast_nullable_to_non_nullable
+              as int,
+      portionSize: null == portionSize
+          ? _value.portionSize
+          : portionSize // ignore: cast_nullable_to_non_nullable
+              as int,
+      stockUnit: null == stockUnit
+          ? _value.stockUnit
+          : stockUnit // ignore: cast_nullable_to_non_nullable
+              as String,
+      stockCategory: null == stockCategory
+          ? _value.stockCategory
+          : stockCategory // ignore: cast_nullable_to_non_nullable
+              as String,
+      isAvailable: null == isAvailable
+          ? _value.isAvailable
+          : isAvailable // ignore: cast_nullable_to_non_nullable
+              as bool,
+      isMix: null == isMix
+          ? _value.isMix
+          : isMix // ignore: cast_nullable_to_non_nullable
+              as bool,
+      availableBahan: null == availableBahan
+          ? _value._availableBahan
+          : availableBahan // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      imageUrl: freezed == imageUrl
+          ? _value.imageUrl
+          : imageUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ));
   }
 }
 
 /// @nodoc
 @JsonSerializable()
 class _$ProductImpl implements _Product {
-  const _$ProductImpl({
-    required this.id,
-    required this.name,
-    required this.categoryId,
-    required this.categoryName,
-    required this.description,
-    required this.price,
-    this.portionSize = 1,
-    this.stockUnit = 'porsi',
-    this.stockCategory = 'Dimsum',
-    this.isAvailable = true,
-    this.isMix = false,
-    final List<String> availableBahan = const [],
-    this.imageUrl,
-  }) : _availableBahan = availableBahan;
+  const _$ProductImpl(
+      {required this.id,
+      required this.name,
+      required this.categoryId,
+      required this.categoryName,
+      required this.description,
+      required this.price,
+      this.portionSize = 1,
+      this.stockUnit = 'pcs',
+      this.stockCategory = 'Dimsum',
+      this.isAvailable = true,
+      this.isMix = false,
+      final List<String> availableBahan = const [],
+      this.imageUrl})
+      : _availableBahan = availableBahan;
 
   factory _$ProductImpl.fromJson(Map<String, dynamic> json) =>
       _$$ProductImplFromJson(json);
@@ -514,10 +467,10 @@ class _$ProductImpl implements _Product {
   final String categoryName;
   @override
   final String description;
-  // e.g., "Isi 4 pcs"
+// e.g., "Isi 4 pcs"
   @override
   final int price;
-  // dalam Rupiah (int)
+// dalam Rupiah (int)
   @override
   @JsonKey()
   final int portionSize;
@@ -533,9 +486,9 @@ class _$ProductImpl implements _Product {
   @override
   @JsonKey()
   final bool isMix;
-  // true jika bisa pilih bahan
+// true jika bisa pilih bahan
   final List<String> _availableBahan;
-  // true jika bisa pilih bahan
+// true jika bisa pilih bahan
   @override
   @JsonKey()
   List<String> get availableBahan {
@@ -544,7 +497,7 @@ class _$ProductImpl implements _Product {
     return EqualUnmodifiableListView(_availableBahan);
   }
 
-  // untuk mix products
+// untuk mix products
   @override
   final String? imageUrl;
 
@@ -576,10 +529,8 @@ class _$ProductImpl implements _Product {
             (identical(other.isAvailable, isAvailable) ||
                 other.isAvailable == isAvailable) &&
             (identical(other.isMix, isMix) || other.isMix == isMix) &&
-            const DeepCollectionEquality().equals(
-              other._availableBahan,
-              _availableBahan,
-            ) &&
+            const DeepCollectionEquality()
+                .equals(other._availableBahan, _availableBahan) &&
             (identical(other.imageUrl, imageUrl) ||
                 other.imageUrl == imageUrl));
   }
@@ -587,21 +538,20 @@ class _$ProductImpl implements _Product {
   @JsonKey(ignore: true)
   @override
   int get hashCode => Object.hash(
-    runtimeType,
-    id,
-    name,
-    categoryId,
-    categoryName,
-    description,
-    price,
-    portionSize,
-    stockUnit,
-    stockCategory,
-    isAvailable,
-    isMix,
-    const DeepCollectionEquality().hash(_availableBahan),
-    imageUrl,
-  );
+      runtimeType,
+      id,
+      name,
+      categoryId,
+      categoryName,
+      description,
+      price,
+      portionSize,
+      stockUnit,
+      stockCategory,
+      isAvailable,
+      isMix,
+      const DeepCollectionEquality().hash(_availableBahan),
+      imageUrl);
 
   @JsonKey(ignore: true)
   @override
@@ -611,26 +561,27 @@ class _$ProductImpl implements _Product {
 
   @override
   Map<String, dynamic> toJson() {
-    return _$$ProductImplToJson(this);
+    return _$$ProductImplToJson(
+      this,
+    );
   }
 }
 
 abstract class _Product implements Product {
-  const factory _Product({
-    required final String id,
-    required final String name,
-    required final String categoryId,
-    required final String categoryName,
-    required final String description,
-    required final int price,
-    final int portionSize,
-    final String stockUnit,
-    final String stockCategory,
-    final bool isAvailable,
-    final bool isMix,
-    final List<String> availableBahan,
-    final String? imageUrl,
-  }) = _$ProductImpl;
+  const factory _Product(
+      {required final String id,
+      required final String name,
+      required final String categoryId,
+      required final String categoryName,
+      required final String description,
+      required final int price,
+      final int portionSize,
+      final String stockUnit,
+      final String stockCategory,
+      final bool isAvailable,
+      final bool isMix,
+      final List<String> availableBahan,
+      final String? imageUrl}) = _$ProductImpl;
 
   factory _Product.fromJson(Map<String, dynamic> json) = _$ProductImpl.fromJson;
 

@@ -129,27 +129,47 @@ class TransactionCard extends StatelessWidget {
 
           const Divider(height: 24),
 
-          // Items
+           // Items
           ...transaction.items.map(
             (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
-                    child: Text(
-                      item.productName,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontSize: 13,
-                        color: AppColors.textPrimary,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.productName + (item.catatan != null ? ' (${item.catatan})' : ''),
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (item.selectedBahan.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              'Bahan: ${_formatSelectedBahan(item.selectedBahan)}',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     'Rp ${_formatPrice(item.totalPrice)}',
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontSize: 13,
                       color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -180,6 +200,19 @@ class TransactionCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _formatSelectedBahan(List<String> bahan) {
+    final counts = <String, int>{};
+    for (final item in bahan) {
+      counts[item] = (counts[item] ?? 0) + 1;
+    }
+    return counts.entries
+        .map(
+          (entry) =>
+              entry.value > 1 ? '${entry.key} x${entry.value}' : entry.key,
+        )
+        .join(', ');
   }
 
   String _formatPrice(int price) {

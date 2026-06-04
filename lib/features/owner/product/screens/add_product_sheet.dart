@@ -22,7 +22,7 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
   final TextEditingController _priceController = TextEditingController();
 
   String _selectedCategory = 'Kukus Besar';
-  String _selectedStockUnit = 'porsi';
+  String _selectedStockUnit = 'pcs';
   String _selectedStockCategory = 'Dimsum';
   bool _isSubmitting = false;
   final List<String> _customCategories = [];
@@ -286,13 +286,24 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
             SizedBox(height: 24.h),
 
             // Title
-            Text(
-              'Tambah Produk',
-              style: GoogleFonts.lexend(
-                fontSize: 20.sp,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF1E1E1E),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Tambah Produk',
+                  style: GoogleFonts.lexend(
+                    fontSize: 20.sp,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E1E1E),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
             ),
             SizedBox(height: 24.h),
 
@@ -333,7 +344,6 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
               spacing: 8.w,
               runSpacing: 8.h,
               children: [
-                _buildStockUnitChip('Porsi', 'porsi'),
                 _buildStockUnitChip('Pcs', 'pcs'),
               ],
             ),

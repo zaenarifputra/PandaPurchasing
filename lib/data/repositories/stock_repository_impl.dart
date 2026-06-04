@@ -550,7 +550,7 @@ class StockRepositoryImpl implements StockRepository {
       case 'botol':
         return StockUnit.botol;
       case 'porsi':
-        return StockUnit.porsi;
+        return StockUnit.pcs;
       case 'pack':
         return StockUnit.pack;
       default:
@@ -572,7 +572,7 @@ class StockRepositoryImpl implements StockRepository {
       'lumpia',
     ];
     if (porsiKeywords.any((keyword) => value.contains(keyword))) {
-      return StockUnit.porsi;
+      return StockUnit.pcs;
     }
 
     final pcsKeywords = [

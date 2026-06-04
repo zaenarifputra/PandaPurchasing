@@ -27,7 +27,7 @@ class Product with _$Product {
     required String description, // e.g., "Isi 4 pcs"
     required int price, // dalam Rupiah (int)
     @Default(1) int portionSize,
-    @Default('porsi') String stockUnit,
+    @Default('pcs') String stockUnit,
     @Default('Dimsum') String stockCategory,
     @Default(true) bool isAvailable,
     @Default(false) bool isMix, // true jika bisa pilih bahan

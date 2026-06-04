@@ -34,6 +34,7 @@ class TransactionItem with _$TransactionItem {
     required int quantity,
     required int pricePerItem,
     @Default([]) List<String> selectedBahan, // untuk mix products
+    String? catatan,
   }) = _TransactionItem;
 
   factory TransactionItem.fromJson(Map<String, dynamic> json) =>

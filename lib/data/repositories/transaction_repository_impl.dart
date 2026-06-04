@@ -103,6 +103,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
               map['mix_items'] =
                   item.selectedBahan.map((b) => _parseBahanName(b)).toList();
             }
+            if (item.catatan != null) {
+              map['catatan'] = item.catatan;
+            }
             return map;
           }).toList();
 
@@ -250,6 +253,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
               productName: _formatProductName(tipe, varian),
               quantity: detail['qty'] as int? ?? 1,
               pricePerItem: detail['harga_satuan'] as int? ?? 0,
+              catatan: detail['catatan'] as String?,
             );
           }).toList();
     }
@@ -306,6 +310,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
             quantity: detail['qty'] as int,
             pricePerItem: detail['harga_satuan'] as int,
             selectedBahan: selectedBahan,
+            catatan: detail['catatan'] as String?,
           );
         }).toList();
 

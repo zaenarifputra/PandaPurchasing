@@ -208,7 +208,6 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
               spacing: 8.w,
               runSpacing: 8.h,
               children: [
-                _buildStockUnitChip('Porsi', 'porsi'),
                 _buildStockUnitChip('Pcs', 'pcs'),
               ],
             ),

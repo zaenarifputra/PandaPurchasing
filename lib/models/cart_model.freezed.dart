@@ -25,6 +25,7 @@ mixin _$CartItem {
   List<String> get selectedBahan =>
       throw _privateConstructorUsedError; // untuk mix products
   String? get notes => throw _privateConstructorUsedError;
+  String? get catatan => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
@@ -41,7 +42,8 @@ abstract class $CartItemCopyWith<$Res> {
       {Product product,
       int quantity,
       List<String> selectedBahan,
-      String? notes});
+      String? notes,
+      String? catatan});
 
   $ProductCopyWith<$Res> get product;
 }
@@ -63,6 +65,7 @@ class _$CartItemCopyWithImpl<$Res, $Val extends CartItem>
     Object? quantity = null,
     Object? selectedBahan = null,
     Object? notes = freezed,
+    Object? catatan = freezed,
   }) {
     return _then(_value.copyWith(
       product: null == product
@@ -80,6 +83,10 @@ class _$CartItemCopyWithImpl<$Res, $Val extends CartItem>
       notes: freezed == notes
           ? _value.notes
           : notes // ignore: cast_nullable_to_non_nullable
+              as String?,
+      catatan: freezed == catatan
+          ? _value.catatan
+          : catatan // ignore: cast_nullable_to_non_nullable
               as String?,
     ) as $Val);
   }
@@ -105,7 +112,8 @@ abstract class _$$CartItemImplCopyWith<$Res>
       {Product product,
       int quantity,
       List<String> selectedBahan,
-      String? notes});
+      String? notes,
+      String? catatan});
 
   @override
   $ProductCopyWith<$Res> get product;
@@ -126,6 +134,7 @@ class __$$CartItemImplCopyWithImpl<$Res>
     Object? quantity = null,
     Object? selectedBahan = null,
     Object? notes = freezed,
+    Object? catatan = freezed,
   }) {
     return _then(_$CartItemImpl(
       product: null == product
@@ -144,6 +153,10 @@ class __$$CartItemImplCopyWithImpl<$Res>
           ? _value.notes
           : notes // ignore: cast_nullable_to_non_nullable
               as String?,
+      catatan: freezed == catatan
+          ? _value.catatan
+          : catatan // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -155,7 +168,8 @@ class _$CartItemImpl implements _CartItem {
       {required this.product,
       this.quantity = 1,
       final List<String> selectedBahan = const [],
-      this.notes})
+      this.notes,
+      this.catatan})
       : _selectedBahan = selectedBahan;
 
   factory _$CartItemImpl.fromJson(Map<String, dynamic> json) =>
@@ -178,10 +192,12 @@ class _$CartItemImpl implements _CartItem {
 // untuk mix products
   @override
   final String? notes;
+  @override
+  final String? catatan;
 
   @override
   String toString() {
-    return 'CartItem(product: $product, quantity: $quantity, selectedBahan: $selectedBahan, notes: $notes)';
+    return 'CartItem(product: $product, quantity: $quantity, selectedBahan: $selectedBahan, notes: $notes, catatan: $catatan)';
   }
 
   @override
@@ -194,13 +210,14 @@ class _$CartItemImpl implements _CartItem {
                 other.quantity == quantity) &&
             const DeepCollectionEquality()
                 .equals(other._selectedBahan, _selectedBahan) &&
-            (identical(other.notes, notes) || other.notes == notes));
+            (identical(other.notes, notes) || other.notes == notes) &&
+            (identical(other.catatan, catatan) || other.catatan == catatan));
   }
 
   @JsonKey(ignore: true)
   @override
   int get hashCode => Object.hash(runtimeType, product, quantity,
-      const DeepCollectionEquality().hash(_selectedBahan), notes);
+      const DeepCollectionEquality().hash(_selectedBahan), notes, catatan);
 
   @JsonKey(ignore: true)
   @override
@@ -221,7 +238,8 @@ abstract class _CartItem implements CartItem {
       {required final Product product,
       final int quantity,
       final List<String> selectedBahan,
-      final String? notes}) = _$CartItemImpl;
+      final String? notes,
+      final String? catatan}) = _$CartItemImpl;
 
   factory _CartItem.fromJson(Map<String, dynamic> json) =
       _$CartItemImpl.fromJson;
@@ -234,6 +252,8 @@ abstract class _CartItem implements CartItem {
   List<String> get selectedBahan;
   @override // untuk mix products
   String? get notes;
+  @override
+  String? get catatan;
   @override
   @JsonKey(ignore: true)
   _$$CartItemImplCopyWith<_$CartItemImpl> get copyWith =>

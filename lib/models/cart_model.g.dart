@@ -15,6 +15,7 @@ _$CartItemImpl _$$CartItemImplFromJson(Map<String, dynamic> json) =>
               .toList() ??
           const [],
       notes: json['notes'] as String?,
+      catatan: json['catatan'] as String?,
     );
 
 Map<String, dynamic> _$$CartItemImplToJson(_$CartItemImpl instance) =>
@@ -23,4 +24,5 @@ Map<String, dynamic> _$$CartItemImplToJson(_$CartItemImpl instance) =>
       'quantity': instance.quantity,
       'selectedBahan': instance.selectedBahan,
       'notes': instance.notes,
+      'catatan': instance.catatan,
     };

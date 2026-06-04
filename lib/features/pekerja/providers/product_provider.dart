@@ -115,7 +115,7 @@ bool _hasEnoughMixStock(Product product, Map<String, StockItem> stockByKey) {
 bool _hasEnoughSupplyStock(Product product, Map<String, StockItem> stockByKey) {
   for (final supplyKey in _transactionSupplyKeysForProduct(product)) {
     final stock = stockByKey[supplyKey];
-    if (stock == null || stock.currentQuantity < 1) return false;
+    if (stock != null && stock.currentQuantity < 1) return false;
   }
 
   return true;

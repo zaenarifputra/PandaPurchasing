@@ -589,7 +589,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                     stockUnit = StockUnit.botol;
                     break;
                   case 'porsi':
-                    stockUnit = StockUnit.porsi;
+                    stockUnit = StockUnit.pcs;
                     break;
                   case 'pack':
                     stockUnit = StockUnit.pack;
@@ -598,7 +598,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                     stockUnit = StockUnit.pcs;
                     break;
                   default:
-                    stockUnit = StockUnit.porsi;
+                    stockUnit = StockUnit.pcs;
                 }
 
                 // Try to find existing stock item by name
@@ -1933,7 +1933,7 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
     text: '10',
   );
 
-  String _selectedUnit = 'Porsi';
+  String _selectedUnit = 'Pcs';
   String _selectedCategory = 'Dimsum';
   bool _isCustomItem = false;
   String? _selectedMenuItem;
@@ -1981,48 +1981,18 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
 
   String _suggestUnitForName(String name) {
     final value = name.toLowerCase();
-    const porsiKeywords = [
-      'ayam original',
-      'ayam ori',
-      'ayam udang',
-      'smokebeef',
-      'smoke beef',
-      'keju',
-      'nori',
-      'lumpia',
-    ];
-    if (porsiKeywords.any((keyword) => value.contains(keyword))) {
-      return 'Porsi';
-    }
-
-    const pcsKeywords = [
-      'sumpit',
-      'sendok',
-      'garpu',
-      'sedotan',
-      'cup',
-      'gelas',
-      'mika',
-      'box',
-      'dus',
-      'kotak',
-      'kantong',
-      'plastik',
-      'tisu',
-      'tissue',
-      'stiker',
-      'label',
-      'piring',
-      'mangkuk',
-      'tutup',
-    ];
-    if (pcsKeywords.any((keyword) => value.contains(keyword))) return 'Pcs';
+    // All units are now Pcs
     return 'Pcs';
   }
 
   String _suggestCategoryForName(String name) {
-    final unit = _suggestUnitForName(name);
-    return unit == 'Porsi' ? 'Dimsum' : 'Barang';
+    final value = name.toLowerCase();
+    const dimsumKeywords = [
+      'ayam original', 'ayam ori', 'ayam udang', 'smokebeef',
+      'smoke beef', 'keju', 'nori', 'lumpia',
+    ];
+    if (dimsumKeywords.any((kw) => value.contains(kw))) return 'Dimsum';
+    return 'Barang';
   }
 
   void _handleAdd() {
@@ -2438,7 +2408,6 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
                               padding: EdgeInsets.all(4.w),
                               child: Row(
                                 children: [
-                                  _buildUnitOption('Porsi'),
                                   _buildUnitOption('Pcs'),
                                 ],
                               ),

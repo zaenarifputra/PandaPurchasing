@@ -276,10 +276,10 @@ class KasirScreen extends ConsumerWidget {
             (_) => PilihBahanBottomSheet(
               availableBahan: _mixBahanOptions,
               maxSelection: _mixSelectionLimit(product),
-              onConfirm: (selectedBahan) {
+              onConfirm: (selectedBahan, preparation) {
                 ref
                     .read(cartProvider.notifier)
-                    .addItem(product, selectedBahan: selectedBahan);
+                    .addItem(product, selectedBahan: selectedBahan, catatan: preparation);
               },
             ),
       );
@@ -316,6 +316,7 @@ class KasirScreen extends ConsumerWidget {
       for (final item in items) {
         for (final supplyKey in _transactionSupplyKeysForProduct(
           item.product,
+          catatan: item.catatan,
         )) {
           requiredByKey[supplyKey] =
               (requiredByKey[supplyKey] ?? 0) + item.quantity;
@@ -342,6 +343,17 @@ class KasirScreen extends ConsumerWidget {
         final label = _ingredientLabel(entry.key);
 
         if (stock == null) {
+          const allowedIngredients = {
+            'ayam_ori',
+            'ayam_udang',
+            'smokebeef',
+            'keju',
+            'nori',
+            'lumpia',
+          };
+          if (!allowedIngredients.contains(entry.key)) {
+            continue; // Skip validation for supply items not present in database
+          }
           await _showTransactionErrorDialog(
             context,
             title: 'Stok Tidak Ditemukan',
@@ -400,7 +412,20 @@ class KasirScreen extends ConsumerWidget {
     return null;
   }
 
-  List<String> _transactionSupplyKeysForProduct(Product product) {
+  List<String> _transactionSupplyKeysForProduct(Product product, {String? catatan}) {
+    if (product.isMix && catatan != null) {
+      final prep = catatan.toLowerCase();
+      if (prep.contains('bakar')) {
+        return const ['tusuk_sate', 'kemasan_bakar'];
+      }
+      if (prep.contains('mentai')) {
+        return const ['sumpit', 'kemasan_mentai'];
+      }
+      if (prep.contains('kukus')) {
+        return const ['sumpit', 'kemasan_kukus'];
+      }
+    }
+
     final category =
         '${product.categoryId} ${product.categoryName}'.toLowerCase();
     if (category.contains('bakar')) {
@@ -595,6 +620,7 @@ class KasirScreen extends ConsumerWidget {
               quantity: cartItem.quantity,
               pricePerItem: cartItem.product.price,
               selectedBahan: cartItem.selectedBahan,
+              catatan: cartItem.catatan,
             );
           }).toList();
 

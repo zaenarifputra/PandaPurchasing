@@ -17,6 +17,7 @@ _$TransactionItemImpl _$$TransactionItemImplFromJson(
               ?.map((e) => e as String)
               .toList() ??
           const [],
+      catatan: json['catatan'] as String?,
     );
 
 Map<String, dynamic> _$$TransactionItemImplToJson(
@@ -27,6 +28,7 @@ Map<String, dynamic> _$$TransactionItemImplToJson(
       'quantity': instance.quantity,
       'pricePerItem': instance.pricePerItem,
       'selectedBahan': instance.selectedBahan,
+      'catatan': instance.catatan,
     };
 
 _$TransactionImpl _$$TransactionImplFromJson(Map<String, dynamic> json) =>

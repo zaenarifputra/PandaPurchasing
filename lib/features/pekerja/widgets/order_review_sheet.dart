@@ -206,7 +206,11 @@ class OrderReviewSheet extends ConsumerWidget {
                   onTap: () {
                     ref
                         .read(cartProvider.notifier)
-                        .decrementItem(item.product.id);
+                        .decrementItem(
+                          item.product.id,
+                          catatan: item.catatan,
+                          selectedBahan: item.selectedBahan,
+                        );
                   },
                 ),
                 // Quantity display
@@ -234,6 +238,7 @@ class OrderReviewSheet extends ConsumerWidget {
                         .addItem(
                           item.product,
                           selectedBahan: item.selectedBahan,
+                          catatan: item.catatan,
                         );
                   },
                 ),
@@ -249,7 +254,7 @@ class OrderReviewSheet extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.product.name,
+                  item.product.name + (item.catatan != null ? ' (${item.catatan})' : ''),
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontSize: 13,
                     color: AppColors.textPrimary,

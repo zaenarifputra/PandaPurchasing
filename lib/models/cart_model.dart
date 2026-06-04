@@ -12,6 +12,7 @@ class CartItem with _$CartItem {
     @Default(1) int quantity,
     @Default([]) List<String> selectedBahan, // untuk mix products
     String? notes,
+    String? catatan,
   }) = _CartItem;
 
   factory CartItem.fromJson(Map<String, dynamic> json) =>
@@ -28,10 +29,14 @@ extension CartItemX on CartItem {
 
   /// Display name dengan bahan (jika mix)
   String get displayName {
-    if (selectedBahan.isEmpty) {
+    if (!product.isMix) {
       return product.name;
     }
-    return '${product.name} (${_formatSelectedBahan(selectedBahan)})';
+    final prep = catatan != null ? ' ($catatan)' : '';
+    if (selectedBahan.isEmpty) {
+      return '${product.name}$prep';
+    }
+    return '${product.name}$prep (${_formatSelectedBahan(selectedBahan)})';
   }
 
   String _formatSelectedBahan(List<String> bahan) {
