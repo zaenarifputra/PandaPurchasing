@@ -209,7 +209,9 @@ class KasirScreen extends ConsumerWidget {
                     ...entry.value.map(
                       (product) => ProductListItem(
                         product: product,
-                        onAdd: () => _onAddProduct(context, ref, product),
+                        onAdd: () {
+                          _onAddProduct(context, ref, product);
+                        },
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -265,7 +267,26 @@ class KasirScreen extends ConsumerWidget {
     );
   }
 
-  void _onAddProduct(BuildContext context, WidgetRef ref, Product product) {
+  Future<void> _onAddProduct(
+    BuildContext context,
+    WidgetRef ref,
+    Product product,
+  ) async {
+    if (product.categoryId == 'mentai_picker') {
+      await _onAddMentaiProduct(context, ref);
+      return;
+    }
+
+    if (!product.isAvailable) {
+      await _showTransactionErrorDialog(
+        context,
+        title: 'Menu Tidak Aktif',
+        message:
+            '${product.name} sedang tidak tersedia. Hubungi owner jika menu ini perlu diaktifkan kembali.',
+      );
+      return;
+    }
+
     if (product.isMix) {
       showModalBottomSheet(
         context: context,
@@ -276,19 +297,263 @@ class KasirScreen extends ConsumerWidget {
             (_) => PilihBahanBottomSheet(
               availableBahan: _mixBahanOptions,
               maxSelection: _mixSelectionLimit(product),
-              onConfirm: (selectedBahan, preparation) {
+              onConfirm: (selectedBahan, preparation) async {
+                final prospectiveItems = _cartWithAddedItem(
+                  ref.read(cartProvider),
+                  product,
+                  selectedBahan: selectedBahan,
+                  catatan: preparation,
+                );
+                final stockReady = await _validateStockBeforePayment(
+                  context,
+                  ref,
+                  prospectiveItems,
+                );
+                if (!stockReady || !context.mounted) return;
+
                 ref
                     .read(cartProvider.notifier)
-                    .addItem(product, selectedBahan: selectedBahan, catatan: preparation);
+                    .addItem(
+                      product,
+                      selectedBahan: selectedBahan,
+                      catatan: preparation,
+                    );
               },
             ),
       );
     } else {
+      final prospectiveItems = _cartWithAddedItem(
+        ref.read(cartProvider),
+        product,
+      );
+      final stockReady = await _validateStockBeforePayment(
+        context,
+        ref,
+        prospectiveItems,
+      );
+      if (!stockReady || !context.mounted) return;
+
       ref.read(cartProvider.notifier).addItem(product);
     }
   }
 
+  Future<void> _onAddMentaiProduct(BuildContext context, WidgetRef ref) async {
+    final allProducts = await ref.read(allProductsProvider.future);
+    if (!context.mounted) return;
+
+    final mentaiProducts =
+        allProducts
+            .where(
+              (product) => product.categoryId == 'mentai' && !product.isMix,
+            )
+            .toList();
+
+    if (mentaiProducts.isEmpty) {
+      await _showTransactionErrorDialog(
+        context,
+        title: 'Menu Mentai Kosong',
+        message: 'Belum ada varian dimsum untuk menu Mentai.',
+      );
+      return;
+    }
+
+    final selectedProduct = await _showMentaiVariantSheet(
+      context,
+      mentaiProducts,
+    );
+    if (selectedProduct == null || !context.mounted) return;
+
+    if (!selectedProduct.isAvailable) {
+      await _showTransactionErrorDialog(
+        context,
+        title: 'Menu Tidak Aktif',
+        message:
+            '${selectedProduct.name} Mentai sedang tidak tersedia. Hubungi owner jika menu ini perlu diaktifkan kembali.',
+      );
+      return;
+    }
+
+    final prospectiveItems = _cartWithAddedItem(
+      ref.read(cartProvider),
+      selectedProduct,
+      catatan: 'Mentai',
+    );
+    final stockReady = await _validateStockBeforePayment(
+      context,
+      ref,
+      prospectiveItems,
+    );
+    if (!stockReady || !context.mounted) return;
+
+    ref.read(cartProvider.notifier).addItem(selectedProduct, catatan: 'Mentai');
+  }
+
+  Future<Product?> _showMentaiVariantSheet(
+    BuildContext context,
+    List<Product> mentaiProducts,
+  ) {
+    return showModalBottomSheet<Product>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
+      builder:
+          (sheetContext) => Container(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0E0E0),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Pilih Dimsum Mentai',
+                        style: AppTextStyles.heading2.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pilih 1 tipe dimsum. Stok varian yang dipilih akan dikurangi 6 pcs.',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ...mentaiProducts.map(
+                    (product) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
+                        color:
+                            product.isAvailable
+                                ? const Color(0xFFFAFAFA)
+                                : const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          onTap: () => Navigator.pop(sheetContext, product),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        product.name,
+                                        style: AppTextStyles.labelSemiBold
+                                            .copyWith(
+                                              fontSize: 14,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Rp ${_formatPrice(product.price)}',
+                                        style: AppTextStyles.labelSemiBold
+                                            .copyWith(
+                                              fontSize: 13,
+                                              color: AppColors.primary,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  List<CartItem> _cartWithAddedItem(
+    List<CartItem> currentItems,
+    Product product, {
+    List<String> selectedBahan = const [],
+    String? catatan,
+  }) {
+    final normalizedSelection = [...selectedBahan]..sort();
+    final updated = [...currentItems];
+    final index = updated.indexWhere(
+      (item) =>
+          item.product.id == product.id &&
+          item.catatan == catatan &&
+          _sameSelection(item.selectedBahan, normalizedSelection),
+    );
+
+    if (index >= 0) {
+      updated[index] = updated[index].copyWith(
+        quantity: updated[index].quantity + 1,
+      );
+      return updated;
+    }
+
+    return [
+      ...updated,
+      CartItem(
+        product: product,
+        selectedBahan: normalizedSelection,
+        catatan: catatan,
+      ),
+    ];
+  }
+
+  bool _sameSelection(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    final sortedA = [...a]..sort();
+    for (var i = 0; i < sortedA.length; i++) {
+      if (sortedA[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   int _mixSelectionLimit(Product product) {
+    if (product.isMix) return 4;
+
     final descriptionMatch = RegExp(
       r'(?:isi\s*)?(\d+)\s*(?:pcs|pc|buah)?',
       caseSensitive: false,
@@ -298,6 +563,23 @@ class KasirScreen extends ConsumerWidget {
     );
     final requested = parsedFromDescription ?? product.portionSize;
     return requested < 1 ? 1 : requested;
+  }
+
+  int _stockDeductionPerProduct(Product product) {
+    if (product.isMix) return 4;
+    if (product.categoryId == 'mentai' ||
+        product.categoryName.toLowerCase().contains('mentai')) {
+      return 6;
+    }
+
+    return _mixSelectionLimit(product);
+  }
+
+  String _formatPrice(int price) {
+    return price.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]}.',
+    );
   }
 
   Future<bool> _validateStockBeforePayment(
@@ -334,7 +616,7 @@ class KasirScreen extends ConsumerWidget {
         if (ingredientKey == null) continue;
         requiredByKey[ingredientKey] =
             (requiredByKey[ingredientKey] ?? 0) +
-            (_mixSelectionLimit(item.product) * item.quantity);
+            (_stockDeductionPerProduct(item.product) * item.quantity);
       }
 
       for (final entry in requiredByKey.entries) {
@@ -354,31 +636,43 @@ class KasirScreen extends ConsumerWidget {
           if (!allowedIngredients.contains(entry.key)) {
             continue; // Skip validation for supply items not present in database
           }
-          await _showTransactionErrorDialog(
+          await _showStockIssueDialog(
             context,
             title: 'Stok Tidak Ditemukan',
             message:
                 'Stok $label belum tersedia di database. Tambahkan stok terlebih dahulu sebelum transaksi.',
+            stockKey: entry.key,
+            stockLabel: label,
+            available: null,
+            needed: needed,
           );
           return false;
         }
 
         if (stock.currentQuantity <= 0) {
-          await _showTransactionErrorDialog(
+          await _showStockIssueDialog(
             context,
             title: 'Stok Habis',
             message:
                 'Stok $label sudah habis. Restock terlebih dahulu sebelum melanjutkan transaksi.',
+            stockKey: entry.key,
+            stockLabel: label,
+            available: stock.currentQuantity,
+            needed: needed,
           );
           return false;
         }
 
         if (stock.currentQuantity < needed) {
-          await _showTransactionErrorDialog(
+          await _showStockIssueDialog(
             context,
             title: 'Stok Tidak Cukup',
             message:
                 'Stok $label tidak mencukupi. Tersedia ${stock.currentQuantity} ${stock.unit.displayName}, dibutuhkan $needed ${stock.unit.displayName}.',
+            stockKey: entry.key,
+            stockLabel: label,
+            available: stock.currentQuantity,
+            needed: needed,
           );
           return false;
         }
@@ -412,7 +706,10 @@ class KasirScreen extends ConsumerWidget {
     return null;
   }
 
-  List<String> _transactionSupplyKeysForProduct(Product product, {String? catatan}) {
+  List<String> _transactionSupplyKeysForProduct(
+    Product product, {
+    String? catatan,
+  }) {
     if (product.isMix && catatan != null) {
       final prep = catatan.toLowerCase();
       if (prep.contains('bakar')) {
@@ -789,6 +1086,150 @@ class KasirScreen extends ConsumerWidget {
     if (message.contains('database')) return 'Database Belum Diperbarui';
     if (message.contains('mix')) return 'Mix Belum Sesuai';
     return 'Transaksi Gagal';
+  }
+
+  Future<void> _showStockIssueDialog(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String stockKey,
+    required String stockLabel,
+    required int? available,
+    required int needed,
+  }) {
+    if (!context.mounted) return Future.value();
+
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red[50],
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.inventory_2_outlined,
+                      color: Colors.red[700],
+                      size: 40,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    title,
+                    style: AppTextStyles.heading2.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    message,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        final success = await _notifyOwnerStockIssue(
+                          stockKey: stockKey,
+                          stockLabel: stockLabel,
+                          available: available,
+                          needed: needed,
+                        );
+                        if (!dialogContext.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              success
+                                  ? 'Notifikasi stok dikirim ke owner.'
+                                  : 'Notifikasi belum bisa dikirim. Coba lagi sebentar.',
+                            ),
+                            backgroundColor:
+                                success ? Colors.green[600] : Colors.red[600],
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: Text(
+                        'Beritahu Owner',
+                        style: AppTextStyles.labelSemiBold.copyWith(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(color: Colors.grey[300]!),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        'OK',
+                        style: AppTextStyles.labelSemiBold.copyWith(
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  Future<bool> _notifyOwnerStockIssue({
+    required String stockKey,
+    required String stockLabel,
+    required int? available,
+    required int needed,
+  }) {
+    final availableText =
+        available == null ? 'belum tersedia' : 'tersedia $available';
+    return AppNotificationService().createNotification(
+      type: 'stok_kritis',
+      title: 'Permintaan Restock: $stockLabel',
+      message:
+          'Karyawan mencoba menambahkan pesanan, tetapi stok $stockLabel $availableText dan dibutuhkan $needed. Mohon segera lakukan restock.',
+      sourceTable: 'stok_bahan',
+      sourceId: stockKey,
+    );
   }
 
   Future<void> _showTransactionErrorDialog(

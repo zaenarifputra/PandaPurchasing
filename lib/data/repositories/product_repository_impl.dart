@@ -307,12 +307,13 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   int _getPortionSize(String tipe, String? description, {bool isMix = false}) {
+    if (isMix) return 4;
+    if (tipe == 'mentai') return 6;
+
     final parsed = int.tryParse(
       RegExp(r'(\d+)').firstMatch(description ?? '')?.group(1) ?? '',
     );
     if (parsed != null && parsed > 0) return parsed;
-
-    if (isMix) return 4;
 
     switch (tipe) {
       case 'kukus_kecil':
@@ -320,7 +321,7 @@ class ProductRepositoryImpl implements ProductRepository {
       case 'kukus_besar':
         return 8;
       case 'mentai':
-        return 4;
+        return 6;
       default:
         return 1;
     }

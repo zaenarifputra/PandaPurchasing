@@ -26,8 +26,6 @@ enum StockUnit {
   liter('liter'),
   @JsonValue('botol')
   botol('botol'),
-  @JsonValue('porsi')
-  porsi('porsi'),
   @JsonValue('pack')
   pack('pack');
 

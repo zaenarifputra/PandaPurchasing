@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'transaction_repository.dart';
 import '../../models/transaction_model.dart';
@@ -95,7 +96,7 @@ class TransactionRepositoryMock implements TransactionRepository {
     // Add to memory (at beginning for newest first)
     _transactions.insert(0, newTransaction);
 
-    print('✅ Transaction created: $transactionNumber');
+    debugPrint('✅ Transaction created: $transactionNumber');
     return newTransaction;
   }
 
@@ -114,7 +115,9 @@ class TransactionRepositoryMock implements TransactionRepository {
       notes: reason,
     );
 
-    print('✅ Transaction cancelled: ${_transactions[index].transactionNumber}');
+    debugPrint(
+      '✅ Transaction cancelled: ${_transactions[index].transactionNumber}',
+    );
   }
 
   @override
@@ -179,6 +182,6 @@ class TransactionRepositoryMock implements TransactionRepository {
   static void reset() {
     _transactions = [...mockTransactions];
     _transactionCounter = 42;
-    print('🔄 Transactions reset to initial data');
+    debugPrint('🔄 Transactions reset to initial data');
   }
 }

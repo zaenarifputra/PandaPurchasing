@@ -207,9 +207,7 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
             Wrap(
               spacing: 8.w,
               runSpacing: 8.h,
-              children: [
-                _buildStockUnitChip('Pcs', 'pcs'),
-              ],
+              children: [_buildStockUnitChip('Pcs', 'pcs')],
             ),
             SizedBox(height: 20.h),
 

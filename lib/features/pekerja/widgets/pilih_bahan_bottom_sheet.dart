@@ -27,16 +27,6 @@ class PilihBahanBottomSheet extends StatefulWidget {
 class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
   late Map<String, int> _counts;
   String _selectedPreparation = 'Kukus';
-  String _selectedMentaiVariation = 'Mentai Original';
-
-  static const List<String> _mentaiVariations = [
-    'Mentai Original',
-    'Mentai Spicy Deluxe',
-    'Mentai Cheese',
-    'Mentai Mayo',
-    'Mentai Seaweed',
-    'Ayam Mentai',
-  ];
 
   int get _selectedCount =>
       _counts.values.fold(0, (total, count) => total + count);
@@ -158,10 +148,7 @@ class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
       for (final entry in _counts.entries)
         for (var i = 0; i < entry.value; i++) entry.key,
     ];
-    final preparationText = _selectedPreparation == 'Mentai'
-        ? 'Mentai - $_selectedMentaiVariation'
-        : _selectedPreparation;
-    widget.onConfirm(selected, preparationText);
+    widget.onConfirm(selected, _selectedPreparation);
     Navigator.of(context).pop();
   }
 
@@ -228,61 +215,8 @@ class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
               _buildPrepOption('Kukus', Icons.soup_kitchen_outlined),
               const SizedBox(width: 10),
               _buildPrepOption('Bakar', Icons.local_fire_department_outlined),
-              const SizedBox(width: 10),
-              _buildPrepOption('Mentai', Icons.workspace_premium_outlined),
             ],
           ),
-
-          if (_selectedPreparation == 'Mentai') ...[
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Variasi Mentai',
-                style: AppTextStyles.labelSemiBold.copyWith(
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFAFAFA),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE8E8E8)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _selectedMentaiVariation,
-                  isExpanded: true,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.primary),
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontSize: 14,
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  dropdownColor: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _selectedMentaiVariation = val;
-                      });
-                    }
-                  },
-                  items: _mentaiVariations.map((String value) {
-                    return DropdownMenuItem<String>(
-                      value: value,
-                      child: Text(value),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-          ],
 
           const SizedBox(height: 16),
           const Divider(height: 1, color: Color(0xFFEEEEEE)),
@@ -491,14 +425,13 @@ class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary.withValues(alpha: 0.08)
-                : const Color(0xFFFAFAFA),
+            color:
+                isSelected
+                    ? AppColors.primary.withValues(alpha: 0.08)
+                    : const Color(0xFFFAFAFA),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected
-                  ? AppColors.primary
-                  : const Color(0xFFE8E8E8),
+              color: isSelected ? AppColors.primary : const Color(0xFFE8E8E8),
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -516,7 +449,8 @@ class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontSize: 13,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                  color:
+                      isSelected ? AppColors.primary : AppColors.textSecondary,
                 ),
               ),
             ],

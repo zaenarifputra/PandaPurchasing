@@ -79,7 +79,7 @@ class ProductListItem extends StatelessWidget {
             color: isAvailable ? AppColors.primary : const Color(0xFFE5E7EB),
             shape: const CircleBorder(),
             child: InkWell(
-              onTap: isAvailable ? onAdd : null,
+              onTap: onAdd,
               customBorder: const CircleBorder(),
               child: Padding(
                 padding: const EdgeInsets.all(8),

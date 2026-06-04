@@ -17,6 +17,7 @@ import '../../widgets/owner_app_bar.dart';
 class _NotifItem {
   final String id;
   final int? dbId;
+  final String? sourceKey;
   final String title;
   final String description;
   final DateTime timestamp;
@@ -25,6 +26,7 @@ class _NotifItem {
   _NotifItem({
     required this.id,
     this.dbId,
+    this.sourceKey,
     required this.title,
     required this.description,
     required this.timestamp,
@@ -62,13 +64,22 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
     for (final row in rows) {
       final dbId = row['id'] as int;
       final id = 'app-$dbId';
-      if (dismissedIds.contains(id)) continue;
-      if (row['type']?.toString() == 'produk') {
-        final sourceId = row['source_id']?.toString();
+      final type = row['type']?.toString();
+      final sourceTable = row['source_table']?.toString();
+      final sourceId = row['source_id']?.toString();
+      final sourceKey = _notificationSourceKey(
+        type: type,
+        sourceTable: sourceTable,
+        sourceId: sourceId,
+      );
+      if (dismissedIds.contains(id) ||
+          (sourceKey != null && dismissedIds.contains(sourceKey))) {
+        continue;
+      }
+      if (type == 'produk') {
         if (sourceId != null) appProductSourceIds.add(sourceId);
       }
-      if (row['type']?.toString() == 'restock') {
-        final sourceId = row['source_id']?.toString();
+      if (type == 'restock') {
         if (sourceId != null) appRestockSourceIds.add(sourceId);
         final key = _restockSignatureFromText(row['message']?.toString() ?? '');
         if (key != null) appRestockKeys.add(key);
@@ -78,12 +89,13 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
         _NotifItem(
           id: id,
           dbId: dbId,
+          sourceKey: sourceKey,
           title: row['title']?.toString() ?? 'Notifikasi',
           description: row['message']?.toString() ?? '',
           timestamp:
               DateTime.tryParse(row['created_at']?.toString() ?? '') ??
               DateTime.now(),
-          type: _mapNotifType(row['type']?.toString()),
+          type: _mapNotifType(type),
         ),
       );
     }
@@ -111,7 +123,15 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
       if (now.difference(updatedAt).inDays > 7) continue;
 
       final id = 'produk-$productId-${updatedAt.millisecondsSinceEpoch}';
-      if (dismissedIds.contains(id)) continue;
+      final sourceKey = _notificationSourceKey(
+        type: 'produk',
+        sourceTable: 'produk',
+        sourceId: productId,
+      );
+      if (dismissedIds.contains(id) ||
+          (sourceKey != null && dismissedIds.contains(sourceKey))) {
+        continue;
+      }
 
       final createdAt = DateTime.tryParse(row['created_at']?.toString() ?? '');
       final isActive = row['is_active'] as bool? ?? true;
@@ -133,6 +153,7 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
       notifications.add(
         _NotifItem(
           id: id,
+          sourceKey: sourceKey,
           title: title,
           description: '$productName berhasil $action.',
           timestamp: updatedAt,
@@ -159,10 +180,15 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
           isCritical
               ? 'stock-critical-${stock.id}-${stock.currentQuantity}'
               : 'stock-low-${stock.id}-${stock.currentQuantity}';
-      if (dismissedIds.contains(id)) continue;
+      final sourceKey =
+          isCritical ? 'stock-critical:${stock.id}' : 'stock-low:${stock.id}';
+      if (dismissedIds.contains(id) || dismissedIds.contains(sourceKey)) {
+        continue;
+      }
       notifications.add(
         _NotifItem(
           id: id,
+          sourceKey: sourceKey,
           title:
               isCritical
                   ? 'Stok Kritis: ${stock.name}'
@@ -196,10 +222,19 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
 
     for (final tx in todayTx.take(5)) {
       final id = 'tx-${tx.id}';
-      if (dismissedIds.contains(id)) continue;
+      final sourceKey = _notificationSourceKey(
+        type: 'transaksi',
+        sourceTable: 'transaksi',
+        sourceId: tx.id,
+      );
+      if (dismissedIds.contains(id) ||
+          (sourceKey != null && dismissedIds.contains(sourceKey))) {
+        continue;
+      }
       notifications.add(
         _NotifItem(
           id: id,
+          sourceKey: sourceKey,
           title: 'Transaksi Baru ${tx.transactionNumber}',
           description:
               '${tx.cashierName} mencatat transaksi senilai Rp ${NumberFormat('#,###', 'id_ID').format(tx.totalAmount)}',
@@ -239,10 +274,19 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
         ),
       );
       final id = 'restock-${restock.id}';
-      if (dismissedIds.contains(id)) continue;
+      final sourceKey = _notificationSourceKey(
+        type: 'restock',
+        sourceTable: 'restock_log',
+        sourceId: restock.id,
+      );
+      if (dismissedIds.contains(id) ||
+          (sourceKey != null && dismissedIds.contains(sourceKey))) {
+        continue;
+      }
       notifications.add(
         _NotifItem(
           id: id,
+          sourceKey: sourceKey,
           title: 'Restock Berhasil',
           description:
               '${restock.stockItemName} +${restock.quantity} ${restock.unit.displayName} dicatat oleh ${restock.recordedByName}.',
@@ -264,10 +308,19 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
 
     for (final report in recentDamaged.take(10)) {
       final id = 'damaged-${report.id}';
-      if (dismissedIds.contains(id)) continue;
+      final sourceKey = _notificationSourceKey(
+        type: 'stok_rusak',
+        sourceTable: 'stok_rusak',
+        sourceId: report.id,
+      );
+      if (dismissedIds.contains(id) ||
+          (sourceKey != null && dismissedIds.contains(sourceKey))) {
+        continue;
+      }
       notifications.add(
         _NotifItem(
           id: id,
+          sourceKey: sourceKey,
           title: 'Stok Rusak Dicatat',
           description:
               '${report.stockItemName} -${report.quantity} ${report.unit.displayName} (${_damageLabel(report.category)}).',
@@ -278,12 +331,20 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
     }
   } catch (_) {}
 
-  // Sort by timestamp descending
-  notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+  final visibleNotifications =
+      notifications
+          .where(
+            (notification) =>
+                !_dismissalKeysForNotification(
+                  notification,
+                ).any(dismissedIds.contains),
+          )
+          .toList()
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
   final seen = <String>{};
   return [
-    for (final notification in notifications)
+    for (final notification in visibleNotifications)
       if (seen.add(_notificationDedupeKey(notification))) notification,
   ];
 });
@@ -304,6 +365,25 @@ _NotifType _mapNotifType(String? type) {
     default:
       return _NotifType.stokKritis;
   }
+}
+
+String? _notificationSourceKey({
+  required String? type,
+  required String? sourceTable,
+  required Object? sourceId,
+}) {
+  final normalizedType = type?.trim();
+  final normalizedTable = sourceTable?.trim();
+  final normalizedId = sourceId?.toString().trim();
+  if (normalizedType == null ||
+      normalizedType.isEmpty ||
+      normalizedTable == null ||
+      normalizedTable.isEmpty ||
+      normalizedId == null ||
+      normalizedId.isEmpty) {
+    return null;
+  }
+  return 'source:$normalizedType:$normalizedTable:$normalizedId';
 }
 
 String _damageLabel(DamageCategory category) {
@@ -354,6 +434,14 @@ String _notificationDedupeKey(_NotifItem item) {
   }
 
   return _normalizeText('${item.type.name}:${item.title}:${item.description}');
+}
+
+Set<String> _dismissalKeysForNotification(_NotifItem item) {
+  return {
+    item.id,
+    _notificationDedupeKey(item),
+    if (item.sourceKey != null) item.sourceKey!,
+  };
 }
 
 String _normalizeText(String value) {
@@ -622,28 +710,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
                         .map((notification) => _buildNotifCard(notification)),
                     SizedBox(height: 8.h),
                   ],
-                // End hint
-                Center(
-                  child: Column(
-                    children: [
-                      SizedBox(height: 32.h),
-                      Icon(
-                        Icons.notifications_none_rounded,
-                        size: 40.sp,
-                        color: Colors.grey[300],
-                      ),
-                      SizedBox(height: 8.h),
-                      Text(
-                        'Tidak ada notifikasi lagi',
-                        style: GoogleFonts.lexend(
-                          fontSize: 12.sp,
-                          color: Colors.grey[400],
-                        ),
-                      ),
-                      SizedBox(height: 32.h),
-                    ],
-                  ),
-                ),
+                SizedBox(height: 32.h),
               ],
             );
           },
@@ -1040,11 +1107,14 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
     });
   }
 
-  void _markAllRead(List<_NotifItem> notifications) {
+  Future<void> _markAllRead(List<_NotifItem> notifications) async {
     setState(() {
       _readIds.addAll(notifications.map((notification) => notification.id));
     });
     _persistReadIds();
+    try {
+      await AppNotificationService().markAllAsRead();
+    } catch (_) {}
     ref.read(ownerNotificationBadgeProvider.notifier).clear();
   }
 
@@ -1168,7 +1238,8 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
     if (confirmed != true) return;
 
     // Optimistic UI: immediately clear selection and exit selection mode
-    final idsToDelete = selected.map((n) => n.id).toSet();
+    final keysToDismiss =
+        selected.expand(_dismissalKeysForNotification).toSet();
     setState(() {
       _selectionMode = false;
       _selectedIds.clear();
@@ -1191,17 +1262,15 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
     final dismissed =
         (await storage.getStringList(_dismissedNotificationIdsKey))?.toSet() ??
         <String>{};
-    dismissed.addAll(idsToDelete);
+    dismissed.addAll(keysToDismiss);
     for (final notification in selected) {
-      dismissed.addAll(
-        notifications
-            .where(
-              (candidate) =>
-                  _notificationDedupeKey(candidate) ==
-                  _notificationDedupeKey(notification),
-            )
-            .map((candidate) => candidate.id),
-      );
+      for (final candidate in notifications.where(
+        (candidate) =>
+            _notificationDedupeKey(candidate) ==
+            _notificationDedupeKey(notification),
+      )) {
+        dismissed.addAll(_dismissalKeysForNotification(candidate));
+      }
     }
     await storage.setStringList(
       _dismissedNotificationIdsKey,

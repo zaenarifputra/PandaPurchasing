@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'product_repository.dart';
 import '../../models/product_model.dart';
@@ -72,7 +73,7 @@ class ProductRepositoryMock implements ProductRepository {
 
     _products[index] = _products[index].copyWith(isAvailable: isAvailable);
 
-    print(
+    debugPrint(
       '✅ Product availability updated: ${_products[index].name} → $isAvailable',
     );
   }
@@ -89,7 +90,7 @@ class ProductRepositoryMock implements ProductRepository {
     // Add to memory
     _products.add(newProduct);
 
-    print('✅ Product created: ${newProduct.name}');
+    debugPrint('✅ Product created: ${newProduct.name}');
     return newProduct;
   }
 
@@ -107,7 +108,7 @@ class ProductRepositoryMock implements ProductRepository {
     // Update in memory
     _products[index] = product;
 
-    print('✅ Product updated: ${product.name}');
+    debugPrint('✅ Product updated: ${product.name}');
     return _products[index];
   }
 
@@ -123,13 +124,13 @@ class ProductRepositoryMock implements ProductRepository {
     final product = _products[index];
     _products.removeAt(index);
 
-    print('✅ Product deleted: ${product.name}');
+    debugPrint('✅ Product deleted: ${product.name}');
   }
 
   // ⭐ Helper: Reset to initial data
   static void reset() {
     _products = [...mockProducts];
     _categories = [...mockProductCategories];
-    print('🔄 Products reset to initial data');
+    debugPrint('🔄 Products reset to initial data');
   }
 }

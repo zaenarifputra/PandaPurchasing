@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'stock_repository.dart';
 import '../../models/stock_model.dart';
@@ -59,7 +60,7 @@ class StockRepositoryMock implements StockRepository {
       lastRestockDate: DateTime.now(),
     );
 
-    print('✅ Stock quantity updated: ${item.name} → $quantity');
+    debugPrint('✅ Stock quantity updated: ${item.name} → $quantity');
   }
 
   @override
@@ -101,7 +102,7 @@ class StockRepositoryMock implements StockRepository {
     // Add to history (at beginning for newest first)
     _restockHistory.insert(0, newRestock);
 
-    print('✅ Restock added: ${stockItem.name} +${restock.quantity}');
+    debugPrint('✅ Restock added: ${stockItem.name} +${restock.quantity}');
     return newRestock;
   }
 
@@ -143,7 +144,7 @@ class StockRepositoryMock implements StockRepository {
     }
 
     final restock = _restockHistory.removeAt(index);
-    print('✅ Restock deleted: ${restock.stockItemName}');
+    debugPrint('✅ Restock deleted: ${restock.stockItemName}');
   }
 
   @override
@@ -212,7 +213,7 @@ class StockRepositoryMock implements StockRepository {
     // Add to damaged stock (at beginning for newest first)
     _damagedStock.insert(0, newDamagedStock);
 
-    print(
+    debugPrint(
       '✅ Damaged stock reported: ${stockItem.name} -${damagedStock.quantity}',
     );
     return newDamagedStock;
@@ -230,7 +231,7 @@ class StockRepositoryMock implements StockRepository {
     }
 
     final report = _damagedStock.removeAt(index);
-    print('✅ Damaged stock history deleted: ${report.stockItemName}');
+    debugPrint('✅ Damaged stock history deleted: ${report.stockItemName}');
   }
 
   @override
@@ -298,7 +299,7 @@ class StockRepositoryMock implements StockRepository {
     // Add to memory
     _stockItems.add(newStockItem);
 
-    print('✅ Stock item created: ${newStockItem.name}');
+    debugPrint('✅ Stock item created: ${newStockItem.name}');
     return newStockItem;
   }
 
@@ -329,7 +330,7 @@ class StockRepositoryMock implements StockRepository {
     // Update in memory
     _stockItems[index] = stockItem;
 
-    print('✅ Stock item updated: ${stockItem.name}');
+    debugPrint('✅ Stock item updated: ${stockItem.name}');
     return _stockItems[index];
   }
 
@@ -345,7 +346,7 @@ class StockRepositoryMock implements StockRepository {
     final item = _stockItems[index];
     _stockItems.removeAt(index);
 
-    print('✅ Stock item deleted: ${item.name}');
+    debugPrint('✅ Stock item deleted: ${item.name}');
   }
 
   // ⭐ Helper: Reset to initial data
@@ -353,6 +354,6 @@ class StockRepositoryMock implements StockRepository {
     _stockItems = [...mockStockItems];
     _restockHistory = [...mockRestockHistory];
     _damagedStock = [...mockDamagedStock];
-    print('🔄 Stock reset to initial data');
+    debugPrint('🔄 Stock reset to initial data');
   }
 }

@@ -24,18 +24,17 @@ class ServerException extends AppException {
 
 /// Validation exceptions
 class ValidationException extends AppException {
-  ValidationException(String message)
-    : super(message, code: 'VALIDATION_ERROR');
+  ValidationException(super.message) : super(code: 'VALIDATION_ERROR');
 }
 
 /// Authentication exceptions
 class AuthException extends AppException {
-  AuthException(String message) : super(message, code: 'AUTH_ERROR');
+  AuthException(super.message) : super(code: 'AUTH_ERROR');
 }
 
 /// Not found exceptions
 class NotFoundException extends AppException {
-  NotFoundException(String message) : super(message, code: 'NOT_FOUND');
+  NotFoundException(super.message) : super(code: 'NOT_FOUND');
 }
 
 /// Permission exceptions

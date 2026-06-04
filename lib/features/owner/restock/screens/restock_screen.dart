@@ -588,9 +588,6 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                   case 'botol':
                     stockUnit = StockUnit.botol;
                     break;
-                  case 'porsi':
-                    stockUnit = StockUnit.pcs;
-                    break;
                   case 'pack':
                     stockUnit = StockUnit.pack;
                     break;
@@ -1100,11 +1097,16 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
           );
         }
 
-        // Group stock items by category
+        // Group stock items by display category. Dimsum ingredients are shared
+        // across kukus, bakaran, and mentai menus.
         final Map<String, List<StockItem>> grouped = {};
         for (final item in stockItems) {
-          final cat = item.category ?? 'Lainnya';
+          final cat = _displayCategoryForStockItem(item);
           grouped.putIfAbsent(cat, () => []).add(item);
+        }
+
+        for (final items in grouped.values) {
+          items.sort(_compareStockItems);
         }
 
         // Define category display order & styling
@@ -1237,6 +1239,81 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
         ),
       ],
     );
+  }
+
+  String _displayCategoryForStockItem(StockItem item) {
+    final name = item.name.toLowerCase().replaceAll('_', ' ');
+    final category = (item.category ?? '').toLowerCase();
+
+    if (_isDimsumStockName(name) ||
+        category.contains('dimsum') ||
+        category.contains('kukus') ||
+        category.contains('bakar') ||
+        category.contains('mentai')) {
+      return 'Dimsum';
+    }
+
+    if (category.contains('barang') || _isOperationalStockName(name)) {
+      return 'Barang';
+    }
+
+    return item.category?.trim().isNotEmpty == true
+        ? item.category!
+        : 'Lainnya';
+  }
+
+  int _compareStockItems(StockItem a, StockItem b) {
+    final aIndex = _dimsumStockSortIndex(a.name);
+    final bIndex = _dimsumStockSortIndex(b.name);
+    if (aIndex != bIndex) return aIndex.compareTo(bIndex);
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  }
+
+  int _dimsumStockSortIndex(String name) {
+    final value = name.toLowerCase().replaceAll('_', ' ');
+    const order = [
+      'ayam ori',
+      'ayam original',
+      'ayam udang',
+      'smokebeef',
+      'smoke beef',
+      'keju',
+      'nori',
+      'lumpia',
+    ];
+    final index = order.indexWhere((keyword) => value.contains(keyword));
+    return index == -1 ? 99 : index;
+  }
+
+  bool _isDimsumStockName(String value) {
+    const keywords = [
+      'ayam ori',
+      'ayam original',
+      'ayam udang',
+      'smokebeef',
+      'smoke beef',
+      'keju',
+      'nori',
+      'lumpia',
+    ];
+    return keywords.any(value.contains);
+  }
+
+  bool _isOperationalStockName(String value) {
+    const keywords = [
+      'kemasan',
+      'kotak',
+      'box',
+      'mika',
+      'sumpit',
+      'tusuk',
+      'plastik',
+      'kantong',
+      'sendok',
+      'garpu',
+      'tisu',
+    ];
+    return keywords.any(value.contains);
   }
 
   Widget _buildStockItemCard(StockItem item, int quantity) {
@@ -1940,16 +2017,21 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
 
   static const Color _primaryRed = Color(0xFFB71C1C);
 
-  final List<String> _menuItems = [
+  static const List<String> _dimsumStockItems = [
     'Ayam Original',
-    'Keju',
-    'Nori',
-    'Saus BBQ',
     'Ayam Udang',
     'Smokebeef',
+    'Keju',
+    'Nori',
     'Lumpia',
+  ];
+
+  static const List<String> _operationalStockItems = [
     'Sumpit',
-    'Kotak',
+    'Tusuk Sate',
+    'Kemasan Kukus',
+    'Kemasan Mentai',
+    'Kemasan Bakar',
     'Plastik',
   ];
 
@@ -1961,14 +2043,10 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
     super.dispose();
   }
 
-  List<String> get _filteredMenuItems {
-    if (_searchController.text.isEmpty) return _menuItems;
-    return _menuItems
-        .where(
-          (item) =>
-              item.toLowerCase().contains(_searchController.text.toLowerCase()),
-        )
-        .toList();
+  List<String> _filteredItems(List<String> items) {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return items;
+    return items.where((item) => item.toLowerCase().contains(query)).toList();
   }
 
   bool get _canAdd {
@@ -1980,18 +2058,24 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
   }
 
   String _suggestUnitForName(String name) {
-    final value = name.toLowerCase();
-    // All units are now Pcs
     return 'Pcs';
   }
 
   String _suggestCategoryForName(String name) {
     final value = name.toLowerCase();
     const dimsumKeywords = [
-      'ayam original', 'ayam ori', 'ayam udang', 'smokebeef',
-      'smoke beef', 'keju', 'nori', 'lumpia',
+      'ayam ori',
+      'ayam original',
+      'ayam udang',
+      'smokebeef',
+      'smoke beef',
+      'keju',
+      'nori',
+      'lumpia',
     ];
-    if (dimsumKeywords.any((kw) => value.contains(kw))) return 'Dimsum';
+    if (dimsumKeywords.any(value.contains)) {
+      return 'Dimsum';
+    }
     return 'Barang';
   }
 
@@ -2018,6 +2102,89 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
       _quantityController.text = '${current - 1}';
       setState(() {});
     }
+  }
+
+  Widget _buildMenuGroup({
+    required String title,
+    required String subtitle,
+    required List<String> items,
+  }) {
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.lexend(
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF201A1A),
+          ),
+        ),
+        SizedBox(height: 3.h),
+        Text(
+          subtitle,
+          style: GoogleFonts.lexend(fontSize: 11.sp, color: Colors.grey[500]),
+        ),
+        SizedBox(height: 10.h),
+        Wrap(
+          spacing: 8.w,
+          runSpacing: 8.h,
+          children: items.map(_buildMenuChip).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMenuChip(String item) {
+    final isSelected = _selectedMenuItem == item;
+
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedMenuItem = isSelected ? null : item;
+          _isCustomItem = false;
+          if (!isSelected) {
+            _selectedUnit = _suggestUnitForName(item);
+            _selectedCategory = _suggestCategoryForName(item);
+          }
+        });
+      },
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+        decoration: BoxDecoration(
+          color: isSelected ? _primaryRed : Colors.white,
+          borderRadius: BorderRadius.circular(20.r),
+          border: Border.all(
+            color: isSelected ? _primaryRed : Colors.grey[300]!,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isSelected)
+              Padding(
+                padding: EdgeInsets.only(right: 6.w),
+                child: Icon(
+                  Icons.check_circle,
+                  size: 16.sp,
+                  color: Colors.white,
+                ),
+              ),
+            Text(
+              item,
+              style: GoogleFonts.lexend(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+                color: isSelected ? Colors.white : Colors.grey[700],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -2071,26 +2238,30 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Error message
+                  // Stock item selector header
                   Container(
                     padding: EdgeInsets.symmetric(
                       horizontal: 12.w,
                       vertical: 10.h,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.red[50],
+                      color: const Color(0xFFFFF3F3),
                       borderRadius: BorderRadius.circular(8.r),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.close, color: Colors.red[700], size: 18.sp),
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          color: _primaryRed,
+                          size: 18.sp,
+                        ),
                         SizedBox(width: 8.w),
                         Text(
-                          'Pilih dari Menu',
+                          'Pilih Item Stok',
                           style: GoogleFonts.lexend(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.w600,
-                            color: Colors.red[700],
+                            color: _primaryRed,
                           ),
                         ),
                       ],
@@ -2129,71 +2300,29 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
 
                   SizedBox(height: 16.h),
 
-                  // Menu chips
-                  Wrap(
-                    spacing: 8.w,
-                    runSpacing: 8.h,
-                    children:
-                        _filteredMenuItems.map((item) {
-                          final isSelected = _selectedMenuItem == item;
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _selectedMenuItem = isSelected ? null : item;
-                                _isCustomItem = false;
-                                if (!isSelected) {
-                                  _selectedUnit = _suggestUnitForName(item);
-                                  _selectedCategory = _suggestCategoryForName(
-                                    item,
-                                  );
-                                }
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 16.w,
-                                vertical: 10.h,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected ? _primaryRed : Colors.white,
-                                borderRadius: BorderRadius.circular(20.r),
-                                border: Border.all(
-                                  color:
-                                      isSelected
-                                          ? _primaryRed
-                                          : Colors.grey[300]!,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (isSelected)
-                                    Padding(
-                                      padding: EdgeInsets.only(right: 6.w),
-                                      child: Icon(
-                                        Icons.check_circle,
-                                        size: 16.sp,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  Text(
-                                    item,
-                                    style: GoogleFonts.lexend(
-                                      fontSize: 13.sp,
-                                      fontWeight: FontWeight.w600,
-                                      color:
-                                          isSelected
-                                              ? Colors.white
-                                              : Colors.grey[700],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                  _buildMenuGroup(
+                    title: 'Dimsum',
+                    subtitle: 'Dipakai untuk kukus, bakaran, dan mentai',
+                    items: _filteredItems(_dimsumStockItems),
                   ),
+                  SizedBox(height: 14.h),
+                  _buildMenuGroup(
+                    title: 'Barang Operasional',
+                    subtitle: 'Kemasan dan perlengkapan transaksi',
+                    items: _filteredItems(_operationalStockItems),
+                  ),
+                  if (_filteredItems(_dimsumStockItems).isEmpty &&
+                      _filteredItems(_operationalStockItems).isEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(top: 8.h),
+                      child: Text(
+                        'Item tidak ditemukan',
+                        style: GoogleFonts.lexend(
+                          fontSize: 12.sp,
+                          color: Colors.grey[500],
+                        ),
+                      ),
+                    ),
 
                   SizedBox(height: 20.h),
 
@@ -2406,11 +2535,7 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
                                 borderRadius: BorderRadius.circular(10.r),
                               ),
                               padding: EdgeInsets.all(4.w),
-                              child: Row(
-                                children: [
-                                  _buildUnitOption('Pcs'),
-                                ],
-                              ),
+                              child: Row(children: [_buildUnitOption('Pcs')]),
                             ),
                           ],
                         ),

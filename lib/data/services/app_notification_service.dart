@@ -16,7 +16,7 @@ class AppNotificationService {
     return List<Map<String, dynamic>>.from(response);
   }
 
-  Future<void> createNotification({
+  Future<bool> createNotification({
     required String type,
     required String title,
     required String message,
@@ -32,8 +32,10 @@ class AppNotificationService {
         'source_id': sourceId,
         'created_by': _client.auth.currentUser?.id,
       });
+      return true;
     } catch (e) {
       debugPrint('Gagal membuat app notification: $e');
+      return false;
     }
   }
 

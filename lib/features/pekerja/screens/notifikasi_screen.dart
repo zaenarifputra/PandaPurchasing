@@ -431,29 +431,6 @@ class _NotifikasiScreenState extends ConsumerState<NotifikasiScreen> {
                         ),
                     const SizedBox(height: 14),
                   ],
-
-                // Empty state footer
-                const SizedBox(height: 24),
-                Center(
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.notifications_off_outlined,
-                        size: 36,
-                        color: AppColors.textSecondary.withValues(alpha: 0.3),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Tidak ada notifikasi lagi',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontSize: 13,
-                          color: AppColors.textSecondary.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
                 const SizedBox(height: 24),
               ],
             ),

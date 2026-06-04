@@ -21,7 +21,7 @@ import '../../settings/screens/settings_screen.dart';
 
 /// Shell screen yang membungkus semua tab Pekerja.
 /// Mengelola bottom navigation bar dan IndexedStack untuk
-/// 4 tab: Dashboard, Transaksi (Kasir), Riwayat, Produk.
+/// 4 tab: Dashboard, Kasir, Riwayat, Produk.
 /// Ketika notifikasi aktif, overlay NotifikasiScreen di atas tab.
 class PekerjaShellScreen extends ConsumerStatefulWidget {
   const PekerjaShellScreen({super.key});
@@ -214,7 +214,7 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
               _buildNavItem(
                 icon: Icons.receipt_long_outlined,
                 activeIcon: Icons.receipt_long,
-                label: 'Transaksi',
+                label: 'Kasir',
                 index: 1,
               ),
               _buildNavItem(

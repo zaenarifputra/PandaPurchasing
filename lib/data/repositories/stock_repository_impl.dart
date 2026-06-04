@@ -449,7 +449,45 @@ class StockRepositoryImpl implements StockRepository {
   String _inferStockCategory(String namaBahan) {
     final value = namaBahan.toLowerCase().replaceAll('_', ' ');
 
-    // Food / ingredient keywords → Makanan
+    // Operational supplies are Barang, even when their names include food words.
+    const supplyKeywords = [
+      'kemasan',
+      'sumpit',
+      'chopstick',
+      'tusuk sate',
+      'tusukan',
+      'skewer',
+      'sendok',
+      'garpu',
+      'sedotan',
+      'cup',
+      'gelas',
+      'mika',
+      'box',
+      'dus',
+      'kotak',
+      'paper bag',
+      'kantong',
+      'plastik',
+      'tisu',
+      'tissue',
+      'stiker',
+      'label',
+      'piring',
+      'mangkuk',
+      'tutup',
+      'kertas',
+      'napkin',
+      'sarung tangan',
+      'aluminium',
+      'wrap',
+      'foil',
+    ];
+
+    if (supplyKeywords.any((keyword) => value.contains(keyword))) {
+      return 'Barang';
+    }
+
     const makananKeywords = [
       'ayam',
       'udang',
@@ -489,7 +527,7 @@ class StockRepositoryImpl implements StockRepository {
       return 'Dimsum';
     }
 
-    // Operational / supply keywords → Barang
+    // Operational / supply keywords -> Barang
     const barangKeywords = [
       'sumpit',
       'sendok',
@@ -523,7 +561,7 @@ class StockRepositoryImpl implements StockRepository {
       return 'Barang';
     }
 
-    // Default: classify original 6 bahan as Makanan, others as Barang
+    // Default: classify original 6 bahan as Dimsum, others as Barang.
     const originalBahan = [
       'ayam_ori',
       'ayam_udang',
@@ -549,8 +587,6 @@ class StockRepositoryImpl implements StockRepository {
         return StockUnit.liter;
       case 'botol':
         return StockUnit.botol;
-      case 'porsi':
-        return StockUnit.pcs;
       case 'pack':
         return StockUnit.pack;
       default:
@@ -561,7 +597,7 @@ class StockRepositoryImpl implements StockRepository {
   StockUnit _inferStockUnit(String namaBahan) {
     final value = namaBahan.toLowerCase().replaceAll('_', ' ');
 
-    const porsiKeywords = [
+    const pcsIngredientKeywords = [
       'ayam ori',
       'ayam original',
       'ayam udang',
@@ -571,12 +607,17 @@ class StockRepositoryImpl implements StockRepository {
       'nori',
       'lumpia',
     ];
-    if (porsiKeywords.any((keyword) => value.contains(keyword))) {
+    if (pcsIngredientKeywords.any((keyword) => value.contains(keyword))) {
       return StockUnit.pcs;
     }
 
     final pcsKeywords = [
+      'kemasan',
       'sumpit',
+      'chopstick',
+      'tusuk sate',
+      'tusukan',
+      'skewer',
       'sendok',
       'garpu',
       'sedotan',

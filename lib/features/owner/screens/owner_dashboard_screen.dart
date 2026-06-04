@@ -134,6 +134,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       if (currentUser != null && mounted) {
         // Mark as shown
         await _storageService.setBool(StorageKeys.hasShownWelcome, true);
+        if (!mounted) return;
+
+        final mediaQuery = MediaQuery.of(context);
+        final topInset = mediaQuery.padding.top + kToolbarHeight;
 
         // Show the notification
         ScaffoldMessenger.of(context).showSnackBar(
@@ -168,12 +172,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             backgroundColor: Colors.green[600],
             behavior: SnackBarBehavior.floating,
             margin: EdgeInsets.only(
-              top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+              top: topInset + 8,
               left: 16,
               right: 16,
-              bottom:
-                  MediaQuery.of(context).size.height -
-                  (MediaQuery.of(context).padding.top + kToolbarHeight + 80),
+              bottom: mediaQuery.size.height - (topInset + 80),
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -260,7 +262,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               const SizedBox(height: 6),
               // Date row
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFF0F1),
                   borderRadius: BorderRadius.circular(8),
@@ -356,7 +361,9 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFFFCDD2).withValues(alpha: 0.6)),
+            border: Border.all(
+              color: const Color(0xFFFFCDD2).withValues(alpha: 0.6),
+            ),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFFB71C1C).withValues(alpha: 0.06),
@@ -1066,9 +1073,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const AllStockScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const AllStockScreen()),
               );
             },
             child: Container(
@@ -1167,95 +1172,6 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  void _showLogoutDialog(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder:
-          (dialogContext) => Dialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Title
-                  Text(
-                    'Logout',
-                    style: AppTextStyles.heading2.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Content
-                  Text(
-                    'Apakah Anda yakin ingin keluar?',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: Colors.grey[700],
-                      fontSize: 14,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  // Buttons
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(dialogContext),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            side: BorderSide(color: Colors.grey[300]!),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: Text(
-                            'Batal',
-                            style: AppTextStyles.labelSemiBold.copyWith(
-                              color: Colors.grey[700],
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.pop(dialogContext);
-                            ref.read(authProvider.notifier).logout();
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red[600],
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: Text(
-                            'Logout',
-                            style: AppTextStyles.labelSemiBold.copyWith(
-                              color: Colors.white,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
     );
   }
 }

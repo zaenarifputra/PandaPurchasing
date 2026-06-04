@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/constants/route_constants.dart';
 
@@ -136,41 +137,46 @@ class _OwnerBottomNavState extends State<OwnerBottomNav> {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildNavItem(
                 context: context,
-                icon: Icons.dashboard,
+                icon: Icons.dashboard_outlined,
+                activeIcon: Icons.dashboard,
                 label: 'Dashboard',
                 index: 0,
                 route: RouteConstants.dashboardOwner,
               ),
               _buildNavItem(
                 context: context,
-                icon: Icons.receipt_long,
+                icon: Icons.receipt_long_outlined,
+                activeIcon: Icons.receipt_long,
                 label: 'Transaksi',
                 index: 1,
                 route: RouteConstants.transaction,
               ),
               _buildNavItem(
                 context: context,
-                icon: Icons.add_shopping_cart,
+                icon: Icons.add_shopping_cart_outlined,
+                activeIcon: Icons.add_shopping_cart,
                 label: 'Restock',
                 index: 2,
                 route: RouteConstants.restock,
               ),
               _buildNavItem(
                 context: context,
-                icon: Icons.broken_image,
+                icon: Icons.broken_image_outlined,
+                activeIcon: Icons.broken_image,
                 label: 'Stok Rusak',
                 index: 3,
                 route: RouteConstants.stokRusak,
               ),
               _buildNavItem(
                 context: context,
-                icon: Icons.inventory_2,
+                icon: Icons.inventory_2_outlined,
+                activeIcon: Icons.inventory_2,
                 label: 'Produk',
                 index: 4,
                 route: RouteConstants.manajemenProduk,
@@ -185,6 +191,7 @@ class _OwnerBottomNavState extends State<OwnerBottomNav> {
   Widget _buildNavItem({
     required BuildContext context,
     required IconData icon,
+    required IconData activeIcon,
     required String label,
     required int index,
     required String route,
@@ -196,26 +203,34 @@ class _OwnerBottomNavState extends State<OwnerBottomNav> {
         onTap: () => _handleNavigation(context, route, index),
         behavior: HitTestBehavior.opaque,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          decoration: BoxDecoration(
+            color:
+                isActive
+                    ? AppColors.primary.withValues(alpha: 0.08)
+                    : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                icon,
-                color: isActive ? Colors.red[700] : Colors.grey[400],
-                size: 22,
+                isActive ? activeIcon : icon,
+                color: isActive ? AppColors.primary : AppColors.textSecondary,
+                size: 23,
               ),
               const SizedBox(height: 4),
               Text(
                 label,
                 style: AppTextStyles.bodyMedium.copyWith(
-                  color: isActive ? Colors.red[700] : Colors.grey[400],
-                  fontSize: 9,
+                  color: isActive ? AppColors.primary : AppColors.textSecondary,
+                  fontSize: 10,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                  height: 1.05,
                 ),
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
