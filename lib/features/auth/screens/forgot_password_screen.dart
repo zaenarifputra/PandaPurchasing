@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/constants/route_constants.dart';
 import '../../../providers/auth_provider.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -37,11 +36,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     try {
       final repository = ref.read(authRepositoryProvider);
-      final user = await repository.findUserByPhone(_phoneController.text);
+      await repository.findUserByPhone(_phoneController.text);
 
       if (!mounted) return;
-      context.push(
-        '${RouteConstants.resetPassword}?userId=${Uri.encodeComponent(user.id)}&phone=${Uri.encodeComponent(_phoneController.text)}',
+      _showInfo(
+        'Nomor Ditemukan',
+        'Silakan minta owner membuat password baru dari menu Pengaturan > Lupa Password.',
       );
     } catch (e) {
       if (!mounted) return;
@@ -127,6 +127,85 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     );
   }
 
+  void _showInfo(String title, String message) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (dialogContext) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.r),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(24.w),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(14.w),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE8F5E9),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.check_circle_rounded,
+                      color: Colors.green[600],
+                      size: 32.sp,
+                    ),
+                  ),
+                  SizedBox(height: 16.h),
+                  Text(
+                    title,
+                    style: GoogleFonts.lexend(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 8.h),
+                  Text(
+                    message,
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      color: _textSecondary,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 22.h),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(dialogContext);
+                        context.pop();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryRed,
+                        foregroundColor: Colors.white,
+                        padding: EdgeInsets.symmetric(vertical: 12.h),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10.r),
+                        ),
+                      ),
+                      child: Text(
+                        'Mengerti',
+                        style: GoogleFonts.lexend(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
   String? _validatePhone(String? value) {
     final digits = value?.replaceAll(RegExp(r'[^0-9]'), '') ?? '';
     if (digits.isEmpty) return 'Nomor HP wajib diisi';
@@ -195,7 +274,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         ),
                         SizedBox(height: 12.h),
                         Text(
-                          'Masukkan nomor HP yang terdaftar untuk\nmembuat password baru.',
+                          'Masukkan nomor HP yang terdaftar untuk\nmeminta reset password ke owner.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.lexend(
                             fontSize: 14.sp,
@@ -296,7 +375,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               SizedBox(width: 10.w),
                               Expanded(
                                 child: Text(
-                                  'Jika nomor ditemukan, Anda akan langsung diarahkan ke halaman buat password baru.',
+                                  'Jika nomor ditemukan, minta owner membuat password baru dari menu Pengaturan.',
                                   style: GoogleFonts.lexend(
                                     fontSize: 11.sp,
                                     color: _textSecondary,

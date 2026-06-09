@@ -82,16 +82,21 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<StockItem> updateStockItem(StockItem stockItem) async {
     try {
+      final stockId = int.tryParse(stockItem.id);
       final namaBahan = _mapNameToBahan(stockItem.name);
-      await _stockService.updateStockMetadata(
-        namaBahan,
-        unit: stockItem.unit.displayName,
-        category: stockItem.category,
-      );
-      final response = await _stockService.updateStockQuantity(
-        namaBahan,
-        stockItem.currentQuantity,
-      );
+      final response =
+          stockId != null && stockId > 0
+              ? await _stockService.updateStockById(
+                id: stockId,
+                namaBahan: namaBahan,
+                quantity: stockItem.currentQuantity,
+                unit: stockItem.unit.displayName,
+                category: stockItem.category,
+              )
+              : await _stockService.updateStockQuantity(
+                namaBahan,
+                stockItem.currentQuantity,
+              );
       return _mapToStockItem(response);
     } catch (e) {
       throw Exception('Gagal update stok: ${e.toString()}');
@@ -488,6 +493,18 @@ class StockRepositoryImpl implements StockRepository {
       return 'Barang';
     }
 
+    const sauceKeywords = [
+      'saus',
+      'sambal',
+      'chili',
+      'cabe',
+      'mayones',
+      'mayo',
+    ];
+    if (sauceKeywords.any((keyword) => value.contains(keyword))) {
+      return 'Saus';
+    }
+
     const makananKeywords = [
       'ayam',
       'udang',
@@ -499,8 +516,6 @@ class StockRepositoryImpl implements StockRepository {
       'tepung',
       'gula',
       'garam',
-      'saus',
-      'sambal',
       'minyak',
       'mentega',
       'bumbu',
@@ -509,8 +524,6 @@ class StockRepositoryImpl implements StockRepository {
       'cabai',
       'lada',
       'kecap',
-      'mayones',
-      'mayo',
       'daging',
       'ikan',
       'sayur',
@@ -642,7 +655,15 @@ class StockRepositoryImpl implements StockRepository {
       return StockUnit.pcs;
     }
 
-    final bottleKeywords = ['saus', 'sambal', 'botol', 'minyak'];
+    final bottleKeywords = [
+      'saus',
+      'sambal',
+      'chili',
+      'mayones',
+      'mayo',
+      'botol',
+      'minyak',
+    ];
     if (bottleKeywords.any((keyword) => value.contains(keyword))) {
       return StockUnit.botol;
     }

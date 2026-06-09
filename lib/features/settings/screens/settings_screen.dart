@@ -13,6 +13,9 @@ import '../widgets/settings_item.dart';
 import '../widgets/settings_toggle.dart';
 import 'change_password_screen.dart';
 import 'forgot_password_screen.dart';
+import '../../../core/constants/storage_keys.dart';
+import '../../../data/services/notification_service.dart';
+import '../../../data/services/storage_service.dart';
 
 /// Halaman Pengaturan Akun matching Figma design
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -24,8 +27,22 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _storageService = StorageService();
   bool _notificationEnabled = true;
   String _selectedLanguage = 'Indonesia';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationSetting();
+  }
+
+  Future<void> _loadNotificationSetting() async {
+    final enabled =
+        await _storageService.getBool(StorageKeys.notificationsEnabled) ?? true;
+    if (!mounted) return;
+    setState(() => _notificationEnabled = enabled);
+  }
 
   void _handleChangePassword() {
     Navigator.push(
@@ -53,29 +70,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 ListTile(
                   title: const Text('Indonesia'),
-                  leading: Radio<String>(
-                    value: 'Indonesia',
-                    groupValue: _selectedLanguage,
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedLanguage = value!;
-                      });
-                      Navigator.pop(context);
-                    },
-                  ),
+                  leading: _selectedLanguage == 'Indonesia'
+                      ? const Icon(Icons.check_circle, color: AppColors.primary)
+                      : const Icon(Icons.circle_outlined),
+                  onTap: () {
+                    setState(() {
+                      _selectedLanguage = 'Indonesia';
+                    });
+                    Navigator.pop(context);
+                  },
                 ),
                 ListTile(
                   title: const Text('English'),
-                  leading: Radio<String>(
-                    value: 'English',
-                    groupValue: _selectedLanguage,
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedLanguage = value!;
-                      });
-                      Navigator.pop(context);
-                    },
-                  ),
+                  leading: _selectedLanguage == 'English'
+                      ? const Icon(Icons.check_circle, color: AppColors.primary)
+                      : const Icon(Icons.circle_outlined),
+                  onTap: () {
+                    setState(() {
+                      _selectedLanguage = 'English';
+                    });
+                    Navigator.pop(context);
+                  },
                 ),
               ],
             ),
@@ -83,8 +98,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  void _handleSaveChanges() {
-    // TODO: Save settings changes
+  Future<void> _handleSaveChanges() async {
+    await _storageService.setBool(
+      StorageKeys.notificationsEnabled,
+      _notificationEnabled,
+    );
+
+    final currentUser = ref.read(currentUserProvider);
+    NotificationService().setEnabled(
+      _notificationEnabled,
+      role: currentUser?.role,
+    );
+
+    if (!mounted) return;
     AppDialogs.showStatusDialog(
       context,
       isSuccess: true,

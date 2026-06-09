@@ -12,7 +12,6 @@ class ProductRepositoryMock implements ProductRepository {
   // ⭐ In-memory storage
   static List<Product> _products = [...mockProducts];
   static List<ProductCategory> _categories = [...mockProductCategories];
-
   final _uuid = const Uuid();
 
   // Simulate network delay
@@ -47,6 +46,59 @@ class ProductRepositoryMock implements ProductRepository {
   Future<List<ProductCategory>> getCategories() async {
     await _simulateDelay();
     return List.from(_categories);
+  }
+
+  @override
+  Future<ProductCategory> createCategory(String name) async {
+    await _simulateDelay();
+    if (_categories.length >= 10) {
+      throw ValidationException('Kategori menu maksimal 10 kategori');
+    }
+
+    final category = ProductCategory(id: _slugify(name), name: name);
+    if (_categories.any((item) => item.id == category.id)) {
+      throw ValidationException('Kategori $name sudah ada');
+    }
+
+    _categories.add(category);
+    return category;
+  }
+
+  @override
+  Future<ProductCategory> updateCategory(
+    ProductCategory category,
+    String name,
+  ) async {
+    await _simulateDelay();
+    final index = _categories.indexWhere((item) => item.id == category.id);
+    if (index == -1) {
+      throw NotFoundException('Kategori ${category.name} tidak ditemukan');
+    }
+
+    final updated = ProductCategory(id: category.id, name: name);
+    _categories[index] = updated;
+    _products =
+        _products
+            .map(
+              (product) =>
+                  product.categoryId == category.id
+                      ? product.copyWith(
+                        categoryId: updated.id,
+                        categoryName: updated.name,
+                      )
+                      : product,
+            )
+            .toList();
+    return updated;
+  }
+
+  @override
+  Future<void> deleteCategory(String categoryId) async {
+    await _simulateDelay();
+    if (_products.any((product) => product.categoryId == categoryId)) {
+      throw ValidationException('Kategori masih memiliki produk');
+    }
+    _categories.removeWhere((category) => category.id == categoryId);
   }
 
   @override
@@ -132,5 +184,14 @@ class ProductRepositoryMock implements ProductRepository {
     _products = [...mockProducts];
     _categories = [...mockProductCategories];
     debugPrint('🔄 Products reset to initial data');
+  }
+
+  String _slugify(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
   }
 }

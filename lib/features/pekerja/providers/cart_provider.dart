@@ -33,8 +33,9 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
   bool _sameSelection(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
     final sortedA = [...a]..sort();
+    final sortedB = [...b]..sort();
     for (var i = 0; i < sortedA.length; i++) {
-      if (sortedA[i] != b[i]) return false;
+      if (sortedA[i] != sortedB[i]) return false;
     }
     return true;
   }
@@ -67,12 +68,23 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
   }
 
   /// Ubah quantity secara langsung
-  void updateQuantity(String productId, int qty) {
+  void updateQuantity(
+    String productId,
+    int qty, {
+    String? catatan,
+    List<String>? selectedBahan,
+  }) {
     if (qty <= 0) {
-      removeItem(productId);
+      removeItem(productId, catatan: catatan, selectedBahan: selectedBahan);
       return;
     }
-    final index = state.indexWhere((item) => item.product.id == productId);
+    final index = state.indexWhere(
+      (item) =>
+          item.product.id == productId &&
+          item.catatan == catatan &&
+          (selectedBahan == null ||
+              _sameSelection(item.selectedBahan, selectedBahan)),
+    );
     if (index < 0) return;
     final updated = [...state];
     updated[index] = updated[index].copyWith(quantity: qty);

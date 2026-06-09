@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../providers/auth_provider.dart';
 
 /// Screen untuk reset password via nomor telepon (Pekerja Settings)
@@ -22,7 +21,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   static const Color _primaryRed = Color(0xFFB71C1C);
   static const Color _textPrimary = Color(0xFF201A1A);
   static const Color _textSecondary = Color(0xFF534341);
-  static const String _emailDomain = 'pandapurchasing.com';
 
   @override
   void dispose() {
@@ -30,7 +28,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  Future<void> _handleSendResetEmail() async {
+  Future<void> _handleRequestOwnerReset() async {
     final phone = _phoneController.text.trim();
 
     if (phone.isEmpty) {
@@ -45,35 +43,28 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Cari user berdasarkan nomor telepon
       final authRepo = ref.read(authRepositoryProvider);
-      final user = await authRepo.findUserByPhone(phone);
+      await authRepo.findUserByPhone(phone);
 
-      // Generate email internal dari username
-      final email = '${user.username}@$_emailDomain';
-
-      // Panggil Supabase resetPasswordForEmail
-      await Supabase.instance.client.auth.resetPasswordForEmail(email);
-
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
 
-      if (!mounted) return;
       _showPopUp(
-        'Berhasil',
-        'Permintaan reset password telah diproses.\nSilakan hubungi admin untuk mendapatkan password baru.',
+        'Nomor Ditemukan',
+        'Silakan minta owner membuat password baru dari menu Pengaturan > Lupa Password.',
         true,
       );
     } catch (e) {
-      setState(() => _isLoading = false);
       if (!mounted) return;
+      setState(() => _isLoading = false);
 
       String errorMsg = e.toString().replaceAll('Exception: ', '');
       if (errorMsg.contains('Nomor HP tidak ditemukan')) {
         errorMsg = 'Nomor telepon tidak terdaftar.';
       }
-      _showPopUp('Gagal', 'Gagal mengirim reset: $errorMsg', false);
+      _showPopUp('Gagal', errorMsg, false);
     }
   }
 
@@ -212,7 +203,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
                       // Title & Description
                       Text(
-                        'Reset Password',
+                        'Lupa Kata Sandi?',
                         style: GoogleFonts.lexend(
                           fontSize: 22.sp,
                           fontWeight: FontWeight.w700,
@@ -221,7 +212,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       ),
                       SizedBox(height: 12.h),
                       Text(
-                        'Masukkan nomor telepon Anda untuk\nmereset password akun.',
+                        'Masukkan nomor HP yang terdaftar untuk\nmeminta reset password ke owner.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.lexend(
                           fontSize: 14.sp,
@@ -292,7 +283,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         width: double.infinity,
                         child: ElevatedButton(
                           onPressed:
-                              _isLoading ? null : _handleSendResetEmail,
+                              _isLoading ? null : _handleRequestOwnerReset,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _primaryRed,
                             foregroundColor: Colors.white,
@@ -316,7 +307,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                     ),
                                   )
                                   : Text(
-                                    'Kirim Permintaan Reset',
+                                    'Cek Nomor HP',
                                     style: GoogleFonts.lexend(
                                       fontSize: 15.sp,
                                       fontWeight: FontWeight.w700,

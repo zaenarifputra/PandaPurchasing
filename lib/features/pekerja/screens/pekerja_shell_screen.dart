@@ -138,10 +138,14 @@ class _PekerjaShellScreenState extends ConsumerState<PekerjaShellScreen> {
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
-          table: 'kategori_produk',
+          table: 'product_categories',
           callback: (payload) {
             if (mounted) {
               ref.invalidate(categoriesProvider);
+              ref.invalidate(productsProvider);
+              ref.invalidate(productsByCategoryProvider);
+              ref.invalidate(filteredProductsProvider);
+              ref.read(pekerjaNotificationBadgeProvider.notifier).state = true;
             }
           },
         )

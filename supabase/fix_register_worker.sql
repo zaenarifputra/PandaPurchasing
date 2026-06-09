@@ -72,6 +72,7 @@ DECLARE
   v_user_id UUID := gen_random_uuid();
   v_username TEXT := lower(trim(p_username));
   v_email TEXT := lower(trim(p_email));
+  v_identity_id_type TEXT;
   v_profile public.users;
 BEGIN
   -- Halaman register bisa dibuka sebelum login, jadi auth.uid() boleh null.
@@ -154,26 +155,62 @@ BEGIN
     ''
   );
 
-  INSERT INTO auth.identities (
-    id,
-    user_id,
-    provider_id,
-    identity_data,
-    provider,
-    last_sign_in_at,
-    created_at,
-    updated_at
-  )
-  VALUES (
-    gen_random_uuid(),
-    v_user_id,
-    v_email,
-    jsonb_build_object('sub', v_user_id::TEXT, 'email', v_email),
-    'email',
-    now(),
-    now(),
-    now()
-  );
+  SELECT udt_name
+  INTO v_identity_id_type
+  FROM information_schema.columns
+  WHERE table_schema = 'auth'
+    AND table_name = 'identities'
+    AND column_name = 'id';
+
+  IF v_identity_id_type = 'uuid' THEN
+    EXECUTE $sql$
+      INSERT INTO auth.identities (
+        id,
+        user_id,
+        provider_id,
+        identity_data,
+        provider,
+        last_sign_in_at,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        $1::uuid,
+        $1::uuid,
+        $2::text,
+        jsonb_build_object('sub', $1::text, 'email', $2::text),
+        'email',
+        now(),
+        now(),
+        now()
+      )
+      ON CONFLICT (provider, provider_id) DO NOTHING
+    $sql$ USING v_user_id, v_email;
+  ELSE
+    EXECUTE $sql$
+      INSERT INTO auth.identities (
+        id,
+        user_id,
+        provider_id,
+        identity_data,
+        provider,
+        last_sign_in_at,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        $1::text,
+        $1::uuid,
+        $2::text,
+        jsonb_build_object('sub', $1::text, 'email', $2::text),
+        'email',
+        now(),
+        now(),
+        now()
+      )
+      ON CONFLICT (provider, provider_id) DO NOTHING
+    $sql$ USING v_user_id, v_email;
+  END IF;
 
   INSERT INTO public.users (
     id,
@@ -227,16 +264,34 @@ SET search_path = public
 AS $get_user_by_phone_for_reset$
 DECLARE
   v_user public.users;
+  v_digits TEXT := regexp_replace(COALESCE(p_no_telepon, ''), '[^0-9]', '', 'g');
+  v_phone TEXT;
 BEGIN
+  IF v_digits = '' THEN
+    RAISE EXCEPTION 'Nomor HP tidak ditemukan';
+  END IF;
+
+  IF left(v_digits, 2) = '62' THEN
+    v_phone := '+' || v_digits;
+  ELSIF left(v_digits, 1) = '0' THEN
+    v_phone := '+62' || substring(v_digits FROM 2);
+  ELSE
+    v_phone := '+62' || v_digits;
+  END IF;
+
   SELECT *
   INTO v_user
   FROM public.users
-  WHERE no_telepon = p_no_telepon
+  WHERE role = 'pekerja'
     AND is_active = true
+    AND (
+      no_telepon = v_phone
+      OR regexp_replace(COALESCE(no_telepon, ''), '[^0-9]', '', 'g') = v_digits
+    )
   LIMIT 1;
 
   IF v_user.id IS NULL THEN
-    RAISE EXCEPTION 'Nomor HP tidak ditemukan';
+    RAISE EXCEPTION 'Nomor HP pekerja tidak ditemukan';
   END IF;
 
   RETURN v_user;
@@ -359,24 +414,38 @@ CREATE TABLE IF NOT EXISTS public.app_notifications (
   source_table TEXT,
   source_id TEXT,
   created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  is_read BOOLEAN NOT NULL DEFAULT false
 );
+
+ALTER TABLE public.app_notifications
+  ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT false;
 
 ALTER TABLE public.app_notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_notifications REPLICA IDENTITY FULL;
 
+DROP POLICY IF EXISTS app_notifications_owner_all ON public.app_notifications;
 DROP POLICY IF EXISTS app_notifications_select_owner ON public.app_notifications;
+DROP POLICY IF EXISTS app_notifications_select_authenticated ON public.app_notifications;
 DROP POLICY IF EXISTS app_notifications_insert_owner ON public.app_notifications;
+DROP POLICY IF EXISTS app_notifications_update_owner ON public.app_notifications;
 DROP POLICY IF EXISTS app_notifications_delete_owner ON public.app_notifications;
 
-CREATE POLICY app_notifications_select_owner ON public.app_notifications
+CREATE POLICY app_notifications_select_authenticated ON public.app_notifications
   FOR SELECT TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
-  );
+  USING (true);
 
 CREATE POLICY app_notifications_insert_owner ON public.app_notifications
   FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
+  );
+
+CREATE POLICY app_notifications_update_owner ON public.app_notifications
+  FOR UPDATE TO authenticated
+  USING (
+    EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
+  )
   WITH CHECK (
     EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
   );
@@ -387,7 +456,7 @@ CREATE POLICY app_notifications_delete_owner ON public.app_notifications
     EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND role = 'owner')
   );
 
-GRANT SELECT, INSERT, DELETE ON public.app_notifications TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_notifications TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.app_notifications_id_seq TO authenticated;
 
 DO $app_notifications_realtime$

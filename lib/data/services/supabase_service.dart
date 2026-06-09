@@ -67,7 +67,7 @@ class SupabaseService {
     }
   }
 
-  /// Send password reset email
+  /// Send password reset email when email reset flow is enabled.
   Future<void> resetPasswordForEmail(String email) async {
     try {
       await client.auth.resetPasswordForEmail(email);

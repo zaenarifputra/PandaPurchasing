@@ -9,15 +9,64 @@ class ProductService {
   ProductService({required SupabaseService supabaseService})
     : _supabaseService = supabaseService;
 
-  /// Get all products
+  /// Get all products (display menu items only)
   Future<List<Map<String, dynamic>>> getAllProducts() async {
     try {
       final response = await _supabaseService.client
           .from('produk')
           .select()
           .eq('is_active', true)
+          .eq('is_display_menu', true)
           .order('tipe')
           .order('varian');
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      // Fallback: if is_display_menu column doesn't exist yet (pre-migration),
+      // retry without the filter.
+      try {
+        final response = await _supabaseService.client
+            .from('produk')
+            .select()
+            .eq('is_active', true)
+            .order('tipe')
+            .order('varian');
+        return List<Map<String, dynamic>>.from(response);
+      } catch (_) {
+        rethrow;
+      }
+    }
+  }
+
+  /// Count active products for menu limit validation.
+  Future<int> countActiveProducts() async {
+    try {
+      final response = await _supabaseService.client
+          .from('produk')
+          .select('id')
+          .eq('is_active', true)
+          .eq('is_display_menu', true);
+      return List<Map<String, dynamic>>.from(response).length;
+    } catch (e) {
+      try {
+        final response = await _supabaseService.client
+            .from('produk')
+            .select('id')
+            .eq('is_active', true);
+        return List<Map<String, dynamic>>.from(response).length;
+      } catch (_) {
+        rethrow;
+      }
+    }
+  }
+
+  /// Get persisted menu categories.
+  Future<List<Map<String, dynamic>>> getProductCategories() async {
+    try {
+      final response = await _supabaseService.client
+          .from('product_categories')
+          .select()
+          .order('sort_order')
+          .order('name');
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
       rethrow;
@@ -100,6 +149,23 @@ class ProductService {
     }
   }
 
+  /// Create product category.
+  Future<Map<String, dynamic>> createProductCategory(
+    Map<String, dynamic> categoryData,
+  ) async {
+    try {
+      final response =
+          await _supabaseService.client
+              .from('product_categories')
+              .insert(categoryData)
+              .select()
+              .single();
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// Update product (Owner only)
   Future<Map<String, dynamic>> updateProduct(
     int productId,
@@ -119,6 +185,40 @@ class ProductService {
     }
   }
 
+  /// Update product category metadata.
+  Future<Map<String, dynamic>> updateProductCategory(
+    String categoryId,
+    Map<String, dynamic> categoryData,
+  ) async {
+    try {
+      final response =
+          await _supabaseService.client
+              .from('product_categories')
+              .update(categoryData)
+              .eq('id', categoryId)
+              .select()
+              .single();
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Move all active products from one category id to another.
+  Future<void> updateProductsCategory(
+    String oldCategoryId,
+    String newCategoryId,
+  ) async {
+    try {
+      await _supabaseService.client
+          .from('produk')
+          .update({'tipe': newCategoryId})
+          .eq('tipe', oldCategoryId);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// Soft delete product (Owner only)
   Future<void> deleteProduct(int productId) async {
     try {
@@ -126,6 +226,18 @@ class ProductService {
           .from('produk')
           .update({'is_active': false})
           .eq('id', productId);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Delete product category.
+  Future<void> deleteProductCategory(String categoryId) async {
+    try {
+      await _supabaseService.client
+          .from('product_categories')
+          .delete()
+          .eq('id', categoryId);
     } catch (e) {
       rethrow;
     }

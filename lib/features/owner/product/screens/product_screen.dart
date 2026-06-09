@@ -5,8 +5,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/utils/dialog_utils.dart';
+import '../../../../data/services/app_notification_service.dart';
 import '../../../../models/product_model.dart';
 import '../../../../providers/product_provider.dart';
+import '../../../../providers/repository_providers.dart';
 import '../../../../providers/stock_provider.dart';
 import '../widgets/product_list_card.dart';
 import '../../widgets/owner_app_bar.dart';
@@ -54,11 +56,23 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
               callback: (_) {
                 if (!mounted) return;
                 ref.invalidate(productsProvider);
+                ref.invalidate(categoriesProvider);
                 ref.invalidate(productsByCategoryProvider);
                 ref.invalidate(filteredProductsProvider);
                 ref.invalidate(allStockItemsProvider);
                 ref.invalidate(criticalStockItemsProvider);
                 ref.invalidate(lowStockItemsProvider);
+              },
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'product_categories',
+              callback: (_) {
+                if (!mounted) return;
+                ref.invalidate(categoriesProvider);
+                ref.invalidate(productsByCategoryProvider);
+                ref.invalidate(filteredProductsProvider);
               },
             )
             .subscribe();
@@ -79,6 +93,17 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
   }
 
   void _showAddProductSheet() {
+    final currentProducts = ref.read(productsProvider).valueOrNull;
+    if (currentProducts != null && currentProducts.length >= 30) {
+      AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Batas Menu Tercapai',
+        message: 'Menu produk maksimal 30 menu aktif.',
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -87,6 +112,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
     ).then((result) {
       if (!mounted) return;
       ref.invalidate(productsProvider);
+      ref.invalidate(categoriesProvider);
       ref.invalidate(productsByCategoryProvider);
       ref.invalidate(filteredProductsProvider);
       ref.invalidate(allStockItemsProvider);
@@ -103,28 +129,50 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
     });
   }
 
-  List<ProductCategory> _buildCategories(List<Product> products) {
+  List<ProductCategory> _buildCategories(
+    List<Product> products,
+    List<ProductCategory> menuCategories,
+  ) {
     final grouped = <String, List<Product>>{};
 
     for (final product in products) {
       grouped.putIfAbsent(product.categoryId, () => []).add(product);
     }
 
-    final categories =
-        grouped.entries.map((entry) {
-          final productsInCategory = [...entry.value]
-            ..sort((a, b) => a.name.compareTo(b.name));
-          final categoryName =
-              productsInCategory.isNotEmpty
-                  ? productsInCategory.first.categoryName
-                  : entry.key;
+    final categories = <ProductCategory>[];
+    final knownIds = <String>{};
 
-          return ProductCategory(
-            id: entry.key,
-            name: categoryName.replaceFirst('Dimsum ', ''),
-            products: productsInCategory,
-          );
-        }).toList();
+    for (final category in menuCategories) {
+      if (category.id.toLowerCase() == 'saos') continue; // Hide saos category
+      final productsInCategory = [...(grouped[category.id] ?? <Product>[])]
+        ..sort((a, b) => a.name.compareTo(b.name));
+      categories.add(
+        ProductCategory(
+          id: category.id,
+          name: _displayCategoryName(category),
+          products: productsInCategory,
+        ),
+      );
+      knownIds.add(category.id);
+    }
+
+    for (final entry in grouped.entries) {
+      if (entry.key.toLowerCase() == 'saos') continue; // Hide saos category
+      if (knownIds.contains(entry.key)) continue;
+      final productsInCategory = [...entry.value]
+        ..sort((a, b) => a.name.compareTo(b.name));
+      final categoryName =
+          productsInCategory.isNotEmpty
+              ? productsInCategory.first.categoryName
+              : entry.key;
+      categories.add(
+        ProductCategory(
+          id: entry.key,
+          name: categoryName.replaceFirst('Dimsum ', ''),
+          products: productsInCategory,
+        ),
+      );
+    }
 
     const categoryOrder = ['mix', 'kukus_kecil', 'kukus_besar', 'mentai'];
     categories.sort((a, b) {
@@ -137,6 +185,21 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
     });
 
     return categories;
+  }
+
+  String _displayCategoryName(ProductCategory category) {
+    switch (category.id) {
+      case 'mix':
+        return 'Mix';
+      case 'kukus_kecil':
+        return 'Kukus Kecil';
+      case 'kukus_besar':
+        return 'Kukus Besar';
+      case 'mentai':
+        return 'Mentai Series';
+      default:
+        return category.name.replaceFirst('Dimsum ', '');
+    }
   }
 
   Widget _buildEmptyState() {
@@ -217,6 +280,7 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
     ).then((result) {
       if (!mounted) return;
       ref.invalidate(productsProvider);
+      ref.invalidate(categoriesProvider);
       ref.invalidate(productsByCategoryProvider);
       ref.invalidate(filteredProductsProvider);
       if (result is String) {
@@ -230,9 +294,137 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
     });
   }
 
+  Future<void> _showCategorySheet({ProductCategory? category}) async {
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _CategoryFormSheet(category: category),
+    );
+    if (result == null || !mounted) return;
+
+    try {
+      final repository = ref.read(productRepositoryProvider);
+      ProductCategory savedCategory;
+      if (category == null) {
+        savedCategory = await repository.createCategory(result);
+      } else {
+        savedCategory = await repository.updateCategory(category, result);
+      }
+
+      await AppNotificationService().createNotification(
+        type: 'produk',
+        title:
+            category == null ? 'Kategori Ditambahkan' : 'Kategori Diperbarui',
+        message:
+            category == null
+                ? 'Kategori ${savedCategory.name} berhasil ditambahkan.'
+                : 'Kategori ${category.name} diperbarui menjadi ${savedCategory.name}.',
+        sourceTable: 'product_categories',
+        sourceId: savedCategory.id,
+      );
+
+      ref.invalidate(categoriesProvider);
+      ref.invalidate(productsProvider);
+      ref.invalidate(productsByCategoryProvider);
+      ref.invalidate(filteredProductsProvider);
+
+      if (mounted) {
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: true,
+          title: 'Berhasil',
+          message:
+              category == null
+                  ? 'Kategori berhasil ditambahkan.'
+                  : 'Kategori berhasil diperbarui.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: category == null ? 'Gagal Menambah' : 'Gagal Mengedit',
+          message: e.toString(),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteCategory(ProductCategory category) async {
+    if (category.products.isNotEmpty) {
+      AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Kategori Masih Terpakai',
+        message: 'Pindahkan atau hapus produk di kategori ini terlebih dahulu.',
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(
+              'Hapus Kategori?',
+              style: GoogleFonts.lexend(fontWeight: FontWeight.w700),
+            ),
+            content: Text(
+              'Kategori "${category.name}" akan dihapus dari daftar menu.',
+              style: GoogleFonts.lexend(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Hapus'),
+              ),
+            ],
+          ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(productRepositoryProvider).deleteCategory(category.id);
+      await AppNotificationService().createNotification(
+        type: 'produk',
+        title: 'Kategori Dihapus',
+        message: 'Kategori ${category.name} berhasil dihapus.',
+        sourceTable: 'product_categories',
+        sourceId: category.id,
+      );
+      ref.invalidate(categoriesProvider);
+      ref.invalidate(productsByCategoryProvider);
+      if (mounted) {
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: true,
+          title: 'Berhasil',
+          message: 'Kategori berhasil dihapus.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: 'Gagal Menghapus',
+          message: e.toString(),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(productsProvider);
+    final categoriesAsync = ref.watch(categoriesProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFFFF7F2),
@@ -242,31 +434,56 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
           // Content List
           productsAsync.when(
             data: (products) {
-              final categories = _buildCategories(products);
-              if (categories.isEmpty) return _buildEmptyState();
+              return categoriesAsync.when(
+                data: (menuCategories) {
+                  final categories = _buildCategories(products, menuCategories);
+                  if (categories.isEmpty) return _buildEmptyState();
 
-              return RefreshIndicator(
-                color: const Color(0xFFB71C1C),
-                onRefresh: () async {
-                  ref.invalidate(productsProvider);
-                  ref.invalidate(productsByCategoryProvider);
-                  ref.invalidate(filteredProductsProvider);
+                  return RefreshIndicator(
+                    color: const Color(0xFFB71C1C),
+                    onRefresh: () async {
+                      ref.invalidate(productsProvider);
+                      ref.invalidate(categoriesProvider);
+                      ref.invalidate(productsByCategoryProvider);
+                      ref.invalidate(filteredProductsProvider);
+                    },
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 100.h),
+                      itemCount: categories.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: 20.h),
+                            child: _buildProductToolbar(
+                              products.length,
+                              categories.length,
+                            ),
+                          );
+                        }
+                        final category = categories[index - 1];
+                        return Padding(
+                          padding: EdgeInsets.only(bottom: 24.h),
+                          child: ProductCategoryCard(
+                            category: category,
+                            onEditVariant: _showEditProductSheet,
+                            onEditCategory:
+                                () => _showCategorySheet(category: category),
+                            onDeleteCategory:
+                                () => _confirmDeleteCategory(category),
+                          ),
+                        );
+                      },
+                    ),
+                  );
                 },
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 100.h),
-                  itemCount: categories.length,
-                  itemBuilder: (context, index) {
-                    final category = categories[index];
-                    return Padding(
-                      padding: EdgeInsets.only(bottom: 24.h),
-                      child: ProductCategoryCard(
-                        category: category,
-                        onEditVariant: _showEditProductSheet,
+                loading:
+                    () => const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFFB71C1C),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                error: (error, _) => _buildErrorState(error),
               );
             },
             loading:
@@ -312,6 +529,215 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
         ],
       ),
       bottomNavigationBar: const OwnerBottomNav(currentIndex: 4),
+    );
+  }
+
+  Widget _buildProductToolbar(int productCount, int categoryCount) {
+    return Container(
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(color: const Color(0xFFFFCDD2)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$categoryCount/10 Kategori',
+                  style: GoogleFonts.lexend(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E1E1E),
+                  ),
+                ),
+                SizedBox(height: 3.h),
+                Text(
+                  '$productCount/30 menu aktif',
+                  style: GoogleFonts.lexend(
+                    fontSize: 11.sp,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: categoryCount >= 10 ? null : () => _showCategorySheet(),
+            icon: Icon(Icons.add_rounded, size: 16.sp),
+            label: Text(
+              'Kategori',
+              style: GoogleFonts.lexend(
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFB71C1C),
+              side: const BorderSide(color: Color(0xFFB71C1C)),
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10.r),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryFormSheet extends StatefulWidget {
+  const _CategoryFormSheet({this.category});
+
+  final ProductCategory? category;
+
+  @override
+  State<_CategoryFormSheet> createState() => _CategoryFormSheetState();
+}
+
+class _CategoryFormSheetState extends State<_CategoryFormSheet> {
+  final TextEditingController _nameController = TextEditingController();
+
+  bool get _isEdit => widget.category != null;
+  bool get _canSave => _nameController.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController.text = widget.category?.name ?? '';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_canSave) return;
+    Navigator.pop(context, _nameController.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      padding: EdgeInsets.only(
+        left: 24.w,
+        right: 24.w,
+        top: 24.h,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24.h,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40.w,
+              height: 4.h,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2.r),
+              ),
+            ),
+          ),
+          SizedBox(height: 24.h),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _isEdit ? 'Edit Kategori' : 'Tambah Kategori',
+                  style: GoogleFonts.lexend(
+                    fontSize: 20.sp,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E1E1E),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            ],
+          ),
+          SizedBox(height: 22.h),
+          Text(
+            'Nama Kategori',
+            style: GoogleFonts.lexend(
+              fontSize: 14.sp,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF1E1E1E),
+            ),
+          ),
+          SizedBox(height: 8.h),
+          TextField(
+            controller: _nameController,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _save(),
+            decoration: InputDecoration(
+              hintText: 'Contoh: Kukus Jumbo',
+              hintStyle: GoogleFonts.lexend(
+                fontSize: 14.sp,
+                color: Colors.grey[400],
+              ),
+              filled: true,
+              fillColor: const Color(0xFFF5F5F5),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16.w,
+                vertical: 14.h,
+              ),
+            ),
+          ),
+          SizedBox(height: 12.h),
+          Text(
+            'Maksimal 10 kategori menu. Produk di kategori yang diedit akan ikut berpindah.',
+            style: GoogleFonts.lexend(
+              fontSize: 11.sp,
+              color: Colors.grey[600],
+              height: 1.4,
+            ),
+          ),
+          SizedBox(height: 24.h),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _canSave ? _save : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFB71C1C),
+                disabledBackgroundColor: Colors.grey[300],
+                padding: EdgeInsets.symmetric(vertical: 16.h),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                elevation: 0,
+              ),
+              child: Text(
+                _isEdit ? 'Simpan Kategori' : 'Tambah Kategori',
+                style: GoogleFonts.lexend(
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

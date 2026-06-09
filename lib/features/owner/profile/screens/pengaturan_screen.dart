@@ -302,7 +302,7 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                         setState(() => _notifikasiPesanan = val);
                         _saveSettings();
                       },
-                      activeColor: Colors.white,
+                      activeThumbColor: Colors.white,
                       activeTrackColor: _primaryRed,
                       inactiveThumbColor: Colors.white,
                       inactiveTrackColor: Colors.grey[300],

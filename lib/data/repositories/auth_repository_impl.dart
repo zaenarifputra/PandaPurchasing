@@ -233,6 +233,10 @@ class AuthRepositoryImpl implements AuthRepository {
         throw Exception('Akun tidak aktif. Hubungi owner.');
       }
 
+      if (userData['role'] != 'pekerja') {
+        throw Exception('Reset password nomor HP hanya tersedia untuk pekerja.');
+      }
+
       return _mapToUserModel(userData);
     } on TimeoutException {
       throw Exception('Koneksi terlalu lama. Periksa internet lalu coba lagi.');
@@ -399,6 +403,12 @@ class AuthRepositoryImpl implements AuthRepository {
         }
         if (pgMsg.contains('Only owner can register')) {
           throw Exception('Hanya owner yang dapat mendaftarkan pekerja');
+        }
+        if (message.contains('42804') ||
+            (pgMsg.contains('uuid') && pgMsg.contains('text'))) {
+          throw Exception(
+            'Konfigurasi database registrasi perlu diperbarui. Jalankan migration terbaru lalu coba lagi.',
+          );
         }
       }
 

@@ -22,10 +22,7 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
   final TextEditingController _priceController = TextEditingController();
 
   String _selectedCategory = 'Kukus Besar';
-  String _selectedStockUnit = 'pcs';
-  String _selectedStockCategory = 'Dimsum';
   bool _isSubmitting = false;
-  final List<String> _customCategories = [];
   static const List<String> _defaultCategories = [
     'Kukus Besar',
     'Kukus Kecil',
@@ -38,88 +35,6 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
     _variantController.dispose();
     _priceController.dispose();
     super.dispose();
-  }
-
-  void _showAddCategoryDialog() {
-    final TextEditingController categoryController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.r),
-          ),
-          title: Text(
-            'Tambah Kategori Baru',
-            style: GoogleFonts.lexend(
-              fontSize: 18.sp,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF1E1E1E),
-            ),
-          ),
-          content: TextField(
-            controller: categoryController,
-            decoration: InputDecoration(
-              hintText: 'Nama Kategori',
-              hintStyle: GoogleFonts.lexend(
-                fontSize: 14.sp,
-                color: Colors.grey[400],
-              ),
-              filled: true,
-              fillColor: const Color(0xFFF5F5F5),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(
-                'Batal',
-                style: GoogleFonts.lexend(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey[600],
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final newCategory = categoryController.text.trim();
-                if (newCategory.isNotEmpty) {
-                  setState(() {
-                    if (!_customCategories.contains(newCategory) &&
-                        !_defaultCategories.contains(newCategory)) {
-                      _customCategories.add(newCategory);
-                    }
-                    _selectedCategory = newCategory;
-                  });
-                  Navigator.pop(context);
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB71C1C),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-              ),
-              child: Text(
-                'Simpan',
-                style: GoogleFonts.lexend(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
   }
 
   String _categoryId(String label) {
@@ -149,12 +64,15 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
   }
 
   List<String> _categoryLabels(AsyncValue<List<ProductCategory>> asyncValue) {
-    final labels = <String>[..._defaultCategories, ..._customCategories];
+    final labels = <String>[..._defaultCategories];
 
     asyncValue.whenData((categories) {
       for (final category in categories) {
+        if (category.id.toLowerCase() == 'saos') continue;
         final label = _categoryLabelFromProductCategory(category);
-        if (!labels.contains(label)) labels.add(label);
+        if (!labels.contains(label)) {
+          labels.add(label);
+        }
       }
     });
 
@@ -190,6 +108,28 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
     return int.tryParse(digits) ?? 0;
   }
 
+  bool _looksLikeStockOnlyItem(String value) {
+    final lower = value.toLowerCase();
+    const stockOnlyKeywords = [
+      'saus',
+      'sambal',
+      'chili',
+      'mentai sauce',
+      'kemasan',
+      'plastik',
+      'sumpit',
+      'tusuk',
+      'sendok',
+      'garpu',
+      'tisu',
+      'cup',
+      'mika',
+      'box',
+      'barang',
+    ];
+    return stockOnlyKeywords.any(lower.contains);
+  }
+
   Future<void> _submit() async {
     final name = _nameController.text.trim();
     final description = _variantController.text.trim();
@@ -205,6 +145,29 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
       return;
     }
 
+    if (_looksLikeStockOnlyItem(name) || _looksLikeStockOnlyItem(description)) {
+      AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Gunakan Menu Restock',
+        message:
+            'Saus, kemasan, dan barang operasional tidak memiliki harga jual. Tambahkan item tersebut dari halaman Restock.',
+      );
+      return;
+    }
+
+    final activeProducts = await ref.read(productsProvider.future);
+    if (!mounted) return;
+    if (activeProducts.length >= 30) {
+      AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Batas Menu Tercapai',
+        message: 'Menu produk maksimal 30 menu aktif.',
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
     try {
       final repository = ref.read(productRepositoryProvider);
@@ -215,8 +178,6 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
         categoryName: _categoryName(_selectedCategory),
         description: description,
         price: price,
-        stockUnit: _selectedStockUnit,
-        stockCategory: _selectedStockCategory,
       );
 
       final created = await repository.createProduct(product);
@@ -322,10 +283,7 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
             Wrap(
               spacing: 8.w,
               runSpacing: 8.h,
-              children: [
-                ...categoryLabels.map((c) => _buildCategoryChip(c)),
-                _buildAddCategoryChip(),
-              ],
+              children: [...categoryLabels.map((c) => _buildCategoryChip(c))],
             ),
             SizedBox(height: 20.h),
 
@@ -335,27 +293,6 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
             _buildTextField(
               hint: 'Contoh: Isi 4 pcs',
               controller: _variantController,
-            ),
-            SizedBox(height: 20.h),
-
-            _buildLabel('Satuan Restock'),
-            SizedBox(height: 8.h),
-            Wrap(
-              spacing: 8.w,
-              runSpacing: 8.h,
-              children: [_buildStockUnitChip('Pcs', 'pcs')],
-            ),
-            SizedBox(height: 20.h),
-
-            _buildLabel('Kategori Restock'),
-            SizedBox(height: 8.h),
-            Wrap(
-              spacing: 8.w,
-              runSpacing: 8.h,
-              children: [
-                _buildStockCategoryChip('Dimsum'),
-                _buildStockCategoryChip('Barang'),
-              ],
             ),
             SizedBox(height: 20.h),
 
@@ -459,79 +396,6 @@ class _AddProductSheetState extends ConsumerState<AddProductSheet> {
             fontWeight: FontWeight.w500,
             color: isSelected ? Colors.white : const Color(0xFF757575),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStockUnitChip(String label, String value) {
-    final isSelected = _selectedStockUnit == value;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedStockUnit = value),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFB71C1C) : const Color(0xFFF5F5F5),
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.lexend(
-            fontSize: 12.sp,
-            fontWeight: FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF757575),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStockCategoryChip(String label) {
-    final isSelected = _selectedStockCategory == label;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedStockCategory = label),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFB71C1C) : const Color(0xFFF5F5F5),
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.lexend(
-            fontSize: 12.sp,
-            fontWeight: FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF757575),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAddCategoryChip() {
-    return GestureDetector(
-      onTap: _showAddCategoryDialog,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20.r),
-          border: Border.all(color: const Color(0xFFB71C1C)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.add, color: Color(0xFFB71C1C), size: 16),
-            SizedBox(width: 4.w),
-            Text(
-              'Tambah Baru',
-              style: GoogleFonts.lexend(
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w500,
-                color: const Color(0xFFB71C1C),
-              ),
-            ),
-          ],
         ),
       ),
     );

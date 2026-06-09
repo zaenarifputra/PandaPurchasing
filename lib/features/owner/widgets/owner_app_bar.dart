@@ -53,6 +53,12 @@ class OwnerNotificationBadgeNotifier extends StateNotifier<bool> {
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
+          table: 'product_categories',
+          callback: (_) => markUnread(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
           table: 'stok_bahan',
           callback: (_) => markUnread(),
         )

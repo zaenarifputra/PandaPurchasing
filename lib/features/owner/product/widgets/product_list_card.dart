@@ -7,11 +7,15 @@ import '../../../../models/product_model.dart';
 class ProductCategoryCard extends StatelessWidget {
   final ProductCategory category;
   final Function(Product) onEditVariant; // Changed from ProductVariant
+  final VoidCallback? onEditCategory;
+  final VoidCallback? onDeleteCategory;
 
   const ProductCategoryCard({
     super.key,
     required this.category,
     required this.onEditVariant,
+    required this.onEditCategory,
+    required this.onDeleteCategory,
   });
 
   @override
@@ -46,6 +50,20 @@ class ProductCategoryCard extends StatelessWidget {
                 ),
               ),
             ),
+            const Spacer(),
+            if (onEditCategory != null) ...[
+              _CategoryIconButton(
+                icon: Icons.edit_outlined,
+                onTap: onEditCategory!,
+              ),
+              SizedBox(width: 8.w),
+            ],
+            if (onDeleteCategory != null)
+              _CategoryIconButton(
+                icon: Icons.delete_outline,
+                onTap: onDeleteCategory!,
+                color: const Color(0xFFB71C1C),
+              ),
           ],
         ),
         SizedBox(height: 12.h),
@@ -60,6 +78,34 @@ class ProductCategoryCard extends StatelessWidget {
           );
         }),
       ],
+    );
+  }
+}
+
+class _CategoryIconButton extends StatelessWidget {
+  const _CategoryIconButton({
+    required this.icon,
+    required this.onTap,
+    this.color = const Color(0xFF757575),
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 32.w,
+        height: 32.w,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(8.r),
+        ),
+        child: Icon(icon, color: color, size: 18.sp),
+      ),
     );
   }
 }

@@ -17,7 +17,7 @@ abstract class AuthRepository {
     String? noTelepon,
   });
 
-  /// Send password reset email
+  /// Send password reset email when email reset flow is enabled.
   Future<void> sendPasswordResetEmail(String email);
 
   /// Reset password dengan token
@@ -26,7 +26,7 @@ abstract class AuthRepository {
     required String newPassword,
   });
 
-  /// Find user by phone for fast password reset.
+  /// Find active pekerja by phone for owner-assisted password reset.
   Future<UserModel> findUserByPhone(String noTelepon);
 
   /// Reset password directly for a user ID.

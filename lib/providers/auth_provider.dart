@@ -81,14 +81,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  /// Kirim email reset password
+  /// Kirim reset link email jika flow email diaktifkan.
   Future<void> sendPasswordResetEmail(String email) async {
     state = const AuthState.loading();
 
     try {
       await _authRepository.sendPasswordResetEmail(email);
 
-      // Kembali ke initial state setelah berhasil kirim email
+      // Kembali ke initial state setelah berhasil mengirim request.
       state = const AuthState.initial();
     } catch (e) {
       state = AuthState.error(e.toString());

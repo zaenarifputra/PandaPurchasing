@@ -10,6 +10,7 @@ import '../../../../models/stock_model.dart';
 import '../../../../providers/stock_provider.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../providers/repository_providers.dart';
+import '../../../../data/services/app_notification_service.dart';
 import '../../widgets/owner_app_bar.dart';
 import '../../widgets/owner_bottom_nav.dart';
 import '../widgets/tambah_stok_rusak_dialog.dart';
@@ -238,6 +239,15 @@ class _StokRusakScreenState extends ConsumerState<StokRusakScreen> {
                 );
 
                 await stockRepository.addDamagedStock(damagedStock);
+
+                // Create notification for database
+                await AppNotificationService().createNotification(
+                  type: 'stok_rusak',
+                  title: 'Laporan Stok Rusak',
+                  message: '${damagedStock.stockItemName} -${damagedStock.quantity} ${damagedStock.unit.displayName} dicatat oleh ${currentUser?.namaLengkap ?? 'Unknown'}.',
+                  sourceTable: 'stok_rusak',
+                  sourceId: damagedStock.stockItemId,
+                );
 
                 // Refresh
                 ref.invalidate(damagedStockReportsProvider);

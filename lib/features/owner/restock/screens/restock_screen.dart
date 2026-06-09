@@ -560,128 +560,122 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
   }
 
   Future<void> _showAddNewStockModal() async {
-    await showModalBottomSheet(
+    await _showStockItemFormModal();
+  }
+
+  Future<void> _showEditStockItemModal(StockItem item) async {
+    await _showStockItemFormModal(item: item);
+  }
+
+  Future<void> _showStockItemFormModal({StockItem? item}) async {
+    final result = await showModalBottomSheet<_StockItemFormResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder:
-          (sheetContext) => _AddNewStockModal(
-            onAdd: (stockName, quantity, unit, category, notes) async {
-              // Actually save the restock to database
-              try {
-                final currentUser = ref.read(currentUserProvider);
-                if (currentUser == null) {
-                  throw Exception('User tidak ditemukan');
-                }
-
-                final stockRepository = ref.read(stockRepositoryProvider);
-
-                // Map unit string to StockUnit
-                StockUnit stockUnit;
-                switch (unit.toLowerCase()) {
-                  case 'kg':
-                    stockUnit = StockUnit.kg;
-                    break;
-                  case 'liter':
-                    stockUnit = StockUnit.liter;
-                    break;
-                  case 'botol':
-                    stockUnit = StockUnit.botol;
-                    break;
-                  case 'pack':
-                    stockUnit = StockUnit.pack;
-                    break;
-                  case 'pcs':
-                    stockUnit = StockUnit.pcs;
-                    break;
-                  default:
-                    stockUnit = StockUnit.pcs;
-                }
-
-                // Try to find existing stock item by name
-                final allStockItems = await ref.read(
-                  allStockItemsProvider.future,
-                );
-                final existingItem =
-                    allStockItems
-                        .where(
-                          (s) =>
-                              s.name.toLowerCase() == stockName.toLowerCase(),
-                        )
-                        .toList();
-
-                String stockItemId;
-                String stockItemName;
-
-                if (existingItem.isNotEmpty) {
-                  stockItemId = existingItem.first.id;
-                  stockItemName = existingItem.first.name;
-                } else {
-                  final createdStock = await stockRepository.createStockItem(
-                    StockItem(
-                      id: '0',
-                      name: stockName,
-                      currentQuantity: 0,
-                      minThreshold: 20,
-                      maxThreshold: 50,
-                      unit: stockUnit,
-                      category: category,
-                    ),
-                  );
-                  stockItemId = createdStock.id;
-                  stockItemName = createdStock.name;
-                }
-
-                final restock = RestockHistory(
-                  id: '',
-                  stockItemId: stockItemId,
-                  stockItemName: stockItemName,
-                  quantity: quantity,
-                  unit: stockUnit,
-                  restockDate: DateTime.now(),
-                  recordedBy: currentUser.id,
-                  recordedByName: currentUser.namaLengkap,
-                  notes: notes,
-                );
-
-                await stockRepository.addRestock(restock);
-
-                // Create notification
-                await AppNotificationService().createNotification(
-                  type: 'restock',
-                  title: 'Restock Berhasil',
-                  message:
-                      '$stockName +$quantity $unit dicatat oleh ${currentUser.namaLengkap}.',
-                  sourceTable: 'restock_log',
-                );
-
-                // Refresh providers
-                ref.invalidate(allStockItemsProvider);
-                ref.invalidate(restockHistoryProvider);
-
-                // Auto-switch to Riwayat tab
-                if (mounted) {
-                  _switchTab(1);
-                  await AppDialogs.showStatusDialog(
-                    context,
-                    isSuccess: true,
-                    title: 'Berhasil',
-                    message: '$stockName berhasil ditambahkan ke stok.',
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  await AppDialogs.showStatusDialog(
-                    context,
-                    isSuccess: false,
-                    title: 'Gagal Menambah',
-                    message: 'Gagal menambah: ${e.toString()}',
-                  );
-                }
-              }
-            },
+          (sheetContext) => _StockItemFormModal(
+            item: item,
+            initialCategory:
+                item == null ? 'Dimsum' : _displayCategoryForStockItem(item),
           ),
     );
+
+    if (result == null) return;
+
+    try {
+      final stockRepository = ref.read(stockRepositoryProvider);
+      final allStockItems = await ref.read(allStockItemsProvider.future);
+      final duplicateItems =
+          allStockItems
+              .where(
+                (stock) =>
+                    stock.name.toLowerCase() == result.name.toLowerCase() &&
+                    stock.id != item?.id,
+              )
+              .toList();
+
+      if (duplicateItems.isNotEmpty) {
+        throw Exception('Item stok "${result.name}" sudah ada.');
+      }
+
+      if (item == null) {
+        final createdStock = await stockRepository.createStockItem(
+          StockItem(
+            id: '0',
+            name: result.name,
+            currentQuantity: 0,
+            minThreshold: 20,
+            maxThreshold: 50,
+            unit: StockUnit.pcs,
+            category: result.category,
+          ),
+        );
+
+        if (result.initialQuantity > 0) {
+          final currentUser = ref.read(currentUserProvider);
+          if (currentUser == null) {
+            throw Exception('User tidak ditemukan');
+          }
+
+          final restock = RestockHistory(
+            id: '',
+            stockItemId: createdStock.id,
+            stockItemName: createdStock.name,
+            quantity: result.initialQuantity,
+            unit: StockUnit.pcs,
+            restockDate: DateTime.now(),
+            recordedBy: currentUser.id,
+            recordedByName: currentUser.namaLengkap,
+            notes: null,
+          );
+
+          await stockRepository.addRestock(restock);
+
+          await AppNotificationService().createNotification(
+            type: 'restock',
+            title: 'Restock Berhasil',
+            message:
+                '${createdStock.name} +${result.initialQuantity} pcs dicatat oleh ${currentUser.namaLengkap}.',
+            sourceTable: 'restock_log',
+            sourceId: createdStock.id,
+          );
+        }
+      } else {
+        await stockRepository.updateStockItem(
+          item.copyWith(
+            name: result.name,
+            unit: StockUnit.pcs,
+            category: result.category,
+          ),
+        );
+      }
+
+      ref.invalidate(allStockItemsProvider);
+      ref.invalidate(criticalStockItemsProvider);
+      ref.invalidate(lowStockItemsProvider);
+      ref.invalidate(restockHistoryProvider);
+
+      if (mounted) {
+        await AppDialogs.showStatusDialog(
+          context,
+          isSuccess: true,
+          title: 'Berhasil',
+          message:
+              item == null
+                  ? '${result.name} berhasil ditambahkan.'
+                  : '${result.name} berhasil diperbarui.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        await AppDialogs.showStatusDialog(
+          context,
+          isSuccess: false,
+          title: item == null ? 'Gagal Menambah' : 'Gagal Mengedit',
+          message: e.toString(),
+        );
+      }
+    }
   }
 
   /// Confirm and delete a stock item from the Input Restock tab
@@ -1092,6 +1086,30 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                     color: Colors.grey[500],
                   ),
                 ),
+                SizedBox(height: 20.h),
+                ElevatedButton.icon(
+                  onPressed: _showAddNewStockModal,
+                  icon: Icon(Icons.add_rounded, size: 18.sp),
+                  label: Text(
+                    'Tambah Item Stok',
+                    style: GoogleFonts.lexend(
+                      fontSize: 13.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryRed,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 18.w,
+                      vertical: 12.h,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                  ),
+                ),
               ],
             ),
           );
@@ -1110,7 +1128,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
         }
 
         // Define category display order & styling
-        final categoryOrder = ['Dimsum', 'Barang', 'Lainnya'];
+        final categoryOrder = ['Dimsum', 'Saus', 'Barang', 'Lainnya'];
         final sortedCategories =
             grouped.keys.toList()..sort((a, b) {
               final ia = categoryOrder.indexOf(a);
@@ -1126,6 +1144,8 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                 controller: _scrollController,
                 padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 16.h),
                 children: [
+                  _buildStockListToolbar(stockItems.length),
+                  SizedBox(height: 16.h),
                   for (final category in sortedCategories) ...[
                     // Category section header
                     _buildCategorySectionHeader(
@@ -1210,35 +1230,183 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
     );
   }
 
-  Widget _buildCategorySectionHeader(String category, int count) {
-    return Row(
-      children: [
-        Text(
-          'Stok - $category',
-          style: GoogleFonts.lexend(
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF1E1E1E),
-          ),
-        ),
-        SizedBox(width: 8.w),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFE5E5),
-            borderRadius: BorderRadius.circular(12.r),
-          ),
-          child: Text(
-            '$count Item',
-            style: GoogleFonts.lexend(
-              fontSize: 10.sp,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFFE53935),
+  Widget _buildStockListToolbar(int totalItems) {
+    return Container(
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(color: Colors.grey[200]!),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38.w,
+            height: 38.w,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF3F3),
+              borderRadius: BorderRadius.circular(10.r),
+            ),
+            child: Icon(
+              Icons.inventory_2_outlined,
+              color: _primaryRed,
+              size: 20.sp,
             ),
           ),
-        ),
-      ],
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Daftar Item Stok',
+                  style: GoogleFonts.lexend(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF201A1A),
+                  ),
+                ),
+                SizedBox(height: 3.h),
+                Text(
+                  '$totalItems item tersimpan',
+                  style: GoogleFonts.lexend(
+                    fontSize: 11.sp,
+                    color: Colors.grey[500],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: 10.w),
+          ElevatedButton.icon(
+            onPressed: _showAddNewStockModal,
+            icon: Icon(Icons.add_rounded, size: 16.sp),
+            label: Text(
+              'Tambah',
+              style: GoogleFonts.lexend(
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _primaryRed,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10.r),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget _buildCategorySectionHeader(String category, int count) {
+    final accent = _categoryAccentColor(category);
+    final icon = _categoryIcon(category);
+    final subtitle = _categorySubtitle(category);
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: accent.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34.w,
+            height: 34.w,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9.r),
+            ),
+            child: Icon(icon, color: accent, size: 18.sp),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  category,
+                  style: GoogleFonts.lexend(
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E1E1E),
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  subtitle,
+                  style: GoogleFonts.lexend(
+                    fontSize: 11.sp,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 5.h),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: Text(
+              '$count Item',
+              style: GoogleFonts.lexend(
+                fontSize: 10.sp,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _categoryAccentColor(String category) {
+    switch (category) {
+      case 'Dimsum':
+        return _primaryRed;
+      case 'Saus':
+        return const Color(0xFFE65100);
+      case 'Barang':
+        return const Color(0xFF0F766E);
+      default:
+        return const Color(0xFF64748B);
+    }
+  }
+
+  IconData _categoryIcon(String category) {
+    switch (category) {
+      case 'Dimsum':
+        return Icons.restaurant_menu_rounded;
+      case 'Saus':
+        return Icons.local_dining_rounded;
+      case 'Barang':
+        return Icons.inventory_2_rounded;
+      default:
+        return Icons.category_rounded;
+    }
+  }
+
+  String _categorySubtitle(String category) {
+    switch (category) {
+      case 'Dimsum':
+        return 'Base produk utama';
+      case 'Saus':
+        return 'Saus dan condiment';
+      case 'Barang':
+        return 'Kemasan dan operasional';
+      default:
+        return 'Item stok lainnya';
+    }
   }
 
   String _displayCategoryForStockItem(StockItem item) {
@@ -1251,6 +1419,10 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
         category.contains('bakar') ||
         category.contains('mentai')) {
       return 'Dimsum';
+    }
+
+    if (category.contains('saus') || _isSauceStockName(name)) {
+      return 'Saus';
     }
 
     if (category.contains('barang') || _isOperationalStockName(name)) {
@@ -1299,6 +1471,19 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
     return keywords.any(value.contains);
   }
 
+  bool _isSauceStockName(String value) {
+    const keywords = [
+      'saus',
+      'sambal',
+      'chili',
+      'cabe',
+      'mayones',
+      'mayo',
+      'mentai sauce',
+    ];
+    return keywords.any(value.contains);
+  }
+
   bool _isOperationalStockName(String value) {
     const keywords = [
       'kemasan',
@@ -1312,6 +1497,9 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
       'sendok',
       'garpu',
       'tisu',
+      'cup',
+      'gelas',
+      'label',
     ];
     return keywords.any(value.contains);
   }
@@ -1327,39 +1515,61 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
         borderRadius: BorderRadius.circular(12.r),
         border: Border.all(color: Colors.grey[200]!),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Left Side: Name and Sisa
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: GoogleFonts.lexend(
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1E1E1E),
-                  ),
-                ),
-                SizedBox(height: 6.h),
-                Text(
-                  'Sisa: ${item.currentQuantity} ${item.unit.displayName}',
-                  style: GoogleFonts.lexend(
-                    fontSize: 14.sp,
-                    color: const Color(0xFF1E1E1E),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Right Side: Counter and Delete
           Row(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Counter Box
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: GoogleFonts.lexend(
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF1E1E1E),
+                      ),
+                    ),
+                    SizedBox(height: 6.h),
+                    Text(
+                      'Sisa: ${item.currentQuantity} pcs',
+                      style: GoogleFonts.lexend(
+                        fontSize: 13.sp,
+                        color: const Color(0xFF1E1E1E),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 8.w),
+              _buildStockCardIconButton(
+                icon: Icons.edit_outlined,
+                color: const Color(0xFF374151),
+                onTap: () => _showEditStockItemModal(item),
+              ),
+              SizedBox(width: 8.w),
+              _buildStockCardIconButton(
+                icon: Icons.delete_outline,
+                color: _primaryRed,
+                onTap: () => _confirmDeleteStockItem(item),
+              ),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          Row(
+            children: [
+              Text(
+                'Tambah',
+                style: GoogleFonts.lexend(
+                  fontSize: 12.sp,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.grey[600],
+                ),
+              ),
+              const Spacer(),
               Container(
                 height: 44.h,
                 decoration: BoxDecoration(
@@ -1368,7 +1578,6 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                 ),
                 child: Row(
                   children: [
-                    // Minus Button
                     GestureDetector(
                       onTap: () => _decrement(item.id),
                       behavior: HitTestBehavior.opaque,
@@ -1385,13 +1594,9 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                         ),
                       ),
                     ),
-
-                    // Vertical Divider
                     Container(width: 1, height: 44.h, color: Colors.grey[200]),
-
-                    // Quantity Value
                     Container(
-                      width: 48.w,
+                      width: 54.w,
                       height: 44.h,
                       color:
                           quantity > 0 ? const Color(0xFFFFF0F1) : Colors.white,
@@ -1430,11 +1635,7 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                         },
                       ),
                     ),
-
-                    // Vertical Divider
                     Container(width: 1, height: 44.h, color: Colors.grey[200]),
-
-                    // Plus Button
                     GestureDetector(
                       onTap: () => _increment(item.id),
                       behavior: HitTestBehavior.opaque,
@@ -1454,21 +1655,29 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
                   ],
                 ),
               ),
-
-              SizedBox(width: 14.w),
-
-              // Delete Button
-              GestureDetector(
-                onTap: () => _confirmDeleteStockItem(item),
-                child: Icon(
-                  Icons.delete_outline,
-                  color: Colors.black87,
-                  size: 24.sp,
-                ),
-              ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildStockCardIconButton({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.grey[50],
+      borderRadius: BorderRadius.circular(9.r),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9.r),
+        child: SizedBox(
+          width: 34.w,
+          height: 34.w,
+          child: Icon(icon, color: color, size: 18.sp),
+        ),
       ),
     );
   }
@@ -1986,108 +2195,76 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
   }
 }
 
-/// Modal untuk menambah stok baru
-class _AddNewStockModal extends StatefulWidget {
-  final Function(
-    String stockName,
-    int quantity,
-    String unit,
-    String category,
-    String? notes,
-  )
-  onAdd;
+class _StockItemFormResult {
+  const _StockItemFormResult({
+    required this.name,
+    required this.category,
+    required this.initialQuantity,
+  });
 
-  const _AddNewStockModal({required this.onAdd});
-
-  @override
-  State<_AddNewStockModal> createState() => _AddNewStockModalState();
+  final String name;
+  final String category;
+  final int initialQuantity;
 }
 
-class _AddNewStockModalState extends State<_AddNewStockModal> {
-  final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _customItemController = TextEditingController();
+class _StockItemFormModal extends StatefulWidget {
+  const _StockItemFormModal({required this.initialCategory, this.item});
+
+  final StockItem? item;
+  final String initialCategory;
+
+  @override
+  State<_StockItemFormModal> createState() => _StockItemFormModalState();
+}
+
+class _StockItemFormModalState extends State<_StockItemFormModal> {
+  final TextEditingController _nameController = TextEditingController();
   final TextEditingController _quantityController = TextEditingController(
-    text: '10',
+    text: '0',
   );
 
-  String _selectedUnit = 'Pcs';
-  String _selectedCategory = 'Dimsum';
-  bool _isCustomItem = false;
-  String? _selectedMenuItem;
-
   static const Color _primaryRed = Color(0xFFB71C1C);
+  static const String _fixedUnit = 'Pcs';
+  static const List<String> _categories = ['Dimsum', 'Saus', 'Barang'];
 
-  static const List<String> _dimsumStockItems = [
-    'Ayam Original',
-    'Ayam Udang',
-    'Smokebeef',
-    'Keju',
-    'Nori',
-    'Lumpia',
-  ];
+  late String _selectedCategory;
 
-  static const List<String> _operationalStockItems = [
-    'Sumpit',
-    'Tusuk Sate',
-    'Kemasan Kukus',
-    'Kemasan Mentai',
-    'Kemasan Bakar',
-    'Plastik',
-  ];
+  bool get _isEdit => widget.item != null;
+
+  bool get _canSave {
+    final quantity = int.tryParse(_quantityController.text) ?? 0;
+    return _nameController.text.trim().isNotEmpty && quantity >= 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.item;
+    _nameController.text = item?.name ?? '';
+    _selectedCategory =
+        _categories.contains(widget.initialCategory)
+            ? widget.initialCategory
+            : 'Barang';
+  }
 
   @override
   void dispose() {
-    _searchController.dispose();
-    _customItemController.dispose();
+    _nameController.dispose();
     _quantityController.dispose();
     super.dispose();
   }
 
-  List<String> _filteredItems(List<String> items) {
-    final query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return items;
-    return items.where((item) => item.toLowerCase().contains(query)).toList();
-  }
-
-  bool get _canAdd {
-    final quantity = int.tryParse(_quantityController.text) ?? 0;
-    if (_isCustomItem) {
-      return _customItemController.text.trim().isNotEmpty && quantity > 0;
-    }
-    return _selectedMenuItem != null && quantity > 0;
-  }
-
-  String _suggestUnitForName(String name) {
-    return 'Pcs';
-  }
-
-  String _suggestCategoryForName(String name) {
-    final value = name.toLowerCase();
-    const dimsumKeywords = [
-      'ayam ori',
-      'ayam original',
-      'ayam udang',
-      'smokebeef',
-      'smoke beef',
-      'keju',
-      'nori',
-      'lumpia',
-    ];
-    if (dimsumKeywords.any(value.contains)) {
-      return 'Dimsum';
-    }
-    return 'Barang';
-  }
-
-  void _handleAdd() {
-    if (!_canAdd) return;
-
-    final stockName =
-        _isCustomItem ? _customItemController.text.trim() : _selectedMenuItem!;
-    final quantity = int.tryParse(_quantityController.text) ?? 0;
-
-    widget.onAdd(stockName, quantity, _selectedUnit, _selectedCategory, null);
-    Navigator.pop(context);
+  void _save() {
+    if (!_canSave) return;
+    Navigator.pop(
+      context,
+      _StockItemFormResult(
+        name: _nameController.text.trim(),
+        category: _selectedCategory,
+        initialQuantity:
+            _isEdit ? 0 : int.tryParse(_quantityController.text) ?? 0,
+      ),
+    );
   }
 
   void _incrementQuantity() {
@@ -2104,89 +2281,6 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
     }
   }
 
-  Widget _buildMenuGroup({
-    required String title,
-    required String subtitle,
-    required List<String> items,
-  }) {
-    if (items.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: GoogleFonts.lexend(
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w800,
-            color: const Color(0xFF201A1A),
-          ),
-        ),
-        SizedBox(height: 3.h),
-        Text(
-          subtitle,
-          style: GoogleFonts.lexend(fontSize: 11.sp, color: Colors.grey[500]),
-        ),
-        SizedBox(height: 10.h),
-        Wrap(
-          spacing: 8.w,
-          runSpacing: 8.h,
-          children: items.map(_buildMenuChip).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMenuChip(String item) {
-    final isSelected = _selectedMenuItem == item;
-
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedMenuItem = isSelected ? null : item;
-          _isCustomItem = false;
-          if (!isSelected) {
-            _selectedUnit = _suggestUnitForName(item);
-            _selectedCategory = _suggestCategoryForName(item);
-          }
-        });
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
-        decoration: BoxDecoration(
-          color: isSelected ? _primaryRed : Colors.white,
-          borderRadius: BorderRadius.circular(20.r),
-          border: Border.all(
-            color: isSelected ? _primaryRed : Colors.grey[300]!,
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isSelected)
-              Padding(
-                padding: EdgeInsets.only(right: 6.w),
-                child: Icon(
-                  Icons.check_circle,
-                  size: 16.sp,
-                  color: Colors.white,
-                ),
-              ),
-            Text(
-              item,
-              style: GoogleFonts.lexend(
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-                color: isSelected ? Colors.white : Colors.grey[700],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -2198,21 +2292,20 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 16.w, 16.h),
-              child: Row(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 20.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
                   Expanded(
                     child: Text(
-                      'Tambah Stok Baru',
+                      _isEdit ? 'Edit Item Stok' : 'Tambah Item Stok',
                       style: GoogleFonts.lexend(
                         fontSize: 18.sp,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         color: const Color(0xFF201A1A),
                       ),
                     ),
@@ -2231,435 +2324,156 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
                   ),
                 ],
               ),
-            ),
-
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              SizedBox(height: 18.h),
+              Text(
+                'Nama Item',
+                style: GoogleFonts.lexend(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF201A1A),
+                ),
+              ),
+              SizedBox(height: 8.h),
+              TextField(
+                controller: _nameController,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Misal: Saus Sambal',
+                  hintStyle: GoogleFonts.lexend(
+                    fontSize: 13.sp,
+                    color: Colors.grey[400],
+                  ),
+                  prefixIcon: Icon(
+                    Icons.inventory_2_outlined,
+                    color: Colors.grey[400],
+                    size: 20.sp,
+                  ),
+                  filled: true,
+                  fillColor: Colors.grey[50],
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10.r),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16.w,
+                    vertical: 13.h,
+                  ),
+                ),
+              ),
+              SizedBox(height: 16.h),
+              Text(
+                'Kategori',
+                style: GoogleFonts.lexend(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF201A1A),
+                ),
+              ),
+              SizedBox(height: 8.h),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                padding: EdgeInsets.all(4.w),
+                child: Row(
+                  children:
+                      _categories
+                          .map((category) => _buildCategoryOption(category))
+                          .toList(),
+                ),
+              ),
+              SizedBox(height: 16.h),
+              Row(
                 children: [
-                  // Stock item selector header
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 12.w,
-                      vertical: 10.h,
+                  Expanded(child: _buildFixedUnitField()),
+                  if (!_isEdit) ...[
+                    SizedBox(width: 14.w),
+                    Expanded(child: _buildInitialQuantityField()),
+                  ],
+                ],
+              ),
+              SizedBox(height: 18.h),
+              Container(
+                padding: EdgeInsets.all(12.w),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3F3),
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: _primaryRed,
+                      size: 18.sp,
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF3F3),
-                      borderRadius: BorderRadius.circular(8.r),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.inventory_2_outlined,
-                          color: _primaryRed,
-                          size: 18.sp,
-                        ),
-                        SizedBox(width: 8.w),
-                        Text(
-                          'Pilih Item Stok',
-                          style: GoogleFonts.lexend(
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w600,
-                            color: _primaryRed,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: 16.h),
-
-                  // Search bar
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (value) => setState(() {}),
-                    decoration: InputDecoration(
-                      hintText: 'Cari bahan makanan...',
-                      hintStyle: GoogleFonts.lexend(
-                        fontSize: 13.sp,
-                        color: Colors.grey[400],
-                      ),
-                      prefixIcon: Icon(
-                        Icons.search,
-                        color: Colors.grey[400],
-                        size: 20.sp,
-                      ),
-                      filled: true,
-                      fillColor: Colors.grey[50],
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16.w,
-                        vertical: 12.h,
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 16.h),
-
-                  _buildMenuGroup(
-                    title: 'Dimsum',
-                    subtitle: 'Dipakai untuk kukus, bakaran, dan mentai',
-                    items: _filteredItems(_dimsumStockItems),
-                  ),
-                  SizedBox(height: 14.h),
-                  _buildMenuGroup(
-                    title: 'Barang Operasional',
-                    subtitle: 'Kemasan dan perlengkapan transaksi',
-                    items: _filteredItems(_operationalStockItems),
-                  ),
-                  if (_filteredItems(_dimsumStockItems).isEmpty &&
-                      _filteredItems(_operationalStockItems).isEmpty)
-                    Padding(
-                      padding: EdgeInsets.only(top: 8.h),
+                    SizedBox(width: 10.w),
+                    Expanded(
                       child: Text(
-                        'Item tidak ditemukan',
+                        'Dimsum dipakai sebagai base produk. Mix dan mentai tetap mengambil stok dari item dimsum utama.',
                         style: GoogleFonts.lexend(
-                          fontSize: 12.sp,
-                          color: Colors.grey[500],
+                          fontSize: 11.sp,
+                          color: _primaryRed,
+                          height: 1.4,
                         ),
-                      ),
-                    ),
-
-                  SizedBox(height: 20.h),
-
-                  // Divider with "ATAU"
-                  Row(
-                    children: [
-                      Expanded(child: Divider(color: Colors.grey[300])),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12.w),
-                        child: Text(
-                          'ATAU',
-                          style: GoogleFonts.lexend(
-                            fontSize: 11.sp,
-                            color: Colors.grey[500],
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                      ),
-                      Expanded(child: Divider(color: Colors.grey[300])),
-                    ],
-                  ),
-
-                  SizedBox(height: 20.h),
-
-                  // Checkbox: Tambah Baru (Luar Menu)
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _isCustomItem = !_isCustomItem;
-                        if (_isCustomItem) {
-                          _selectedMenuItem = null;
-                        }
-                      });
-                    },
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 22.w,
-                          height: 22.w,
-                          decoration: BoxDecoration(
-                            color: _isCustomItem ? _primaryRed : Colors.white,
-                            border: Border.all(
-                              color:
-                                  _isCustomItem
-                                      ? _primaryRed
-                                      : Colors.grey[400]!,
-                              width: 2,
-                            ),
-                            borderRadius: BorderRadius.circular(4.r),
-                          ),
-                          child:
-                              _isCustomItem
-                                  ? Icon(
-                                    Icons.check,
-                                    size: 16.sp,
-                                    color: Colors.white,
-                                  )
-                                  : null,
-                        ),
-                        SizedBox(width: 10.w),
-                        Text(
-                          'Tambah Baru (Luar Menu)',
-                          style: GoogleFonts.lexend(
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF201A1A),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Custom item input
-                  if (_isCustomItem) ...[
-                    SizedBox(height: 12.h),
-                    TextField(
-                      controller: _customItemController,
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedUnit = _suggestUnitForName(value);
-                          _selectedCategory = _suggestCategoryForName(value);
-                        });
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Misal: Sumpit, Plastik Takeaway...',
-                        hintStyle: GoogleFonts.lexend(
-                          fontSize: 13.sp,
-                          color: Colors.grey[400],
-                        ),
-                        filled: true,
-                        fillColor: Colors.grey[50],
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10.r),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 16.w,
-                          vertical: 12.h,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 8.h),
-                    Text(
-                      '*Aktifkan kotak centang di atas untuk mengisi item baru',
-                      style: GoogleFonts.lexend(
-                        fontSize: 11.sp,
-                        color: Colors.grey[500],
                       ),
                     ),
                   ],
-
-                  SizedBox(height: 20.h),
-
-                  // Jumlah dan Satuan (Side by Side)
-                  Row(
-                    children: [
-                      // Jumlah
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Jumlah',
-                              style: GoogleFonts.lexend(
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF201A1A),
-                              ),
-                            ),
-                            SizedBox(height: 8.h),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.grey[100],
-                                borderRadius: BorderRadius.circular(10.r),
-                              ),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 8.w,
-                                vertical: 4.h,
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  IconButton(
-                                    onPressed: _decrementQuantity,
-                                    icon: Icon(
-                                      Icons.remove,
-                                      size: 20.sp,
-                                      color: _primaryRed,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                  ),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _quantityController,
-                                      keyboardType: TextInputType.number,
-                                      textAlign: TextAlign.center,
-                                      style: GoogleFonts.lexend(
-                                        fontSize: 18.sp,
-                                        fontWeight: FontWeight.w700,
-                                        color: _primaryRed,
-                                      ),
-                                      decoration: const InputDecoration(
-                                        border: InputBorder.none,
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                      onChanged: (value) {
-                                        setState(() {});
-                                      },
-                                    ),
-                                  ),
-                                  IconButton(
-                                    onPressed: _incrementQuantity,
-                                    icon: Icon(
-                                      Icons.add,
-                                      size: 20.sp,
-                                      color: _primaryRed,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      SizedBox(width: 16.w),
-
-                      // Satuan
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Satuan',
-                              style: GoogleFonts.lexend(
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF201A1A),
-                              ),
-                            ),
-                            SizedBox(height: 8.h),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.grey[200],
-                                borderRadius: BorderRadius.circular(10.r),
-                              ),
-                              padding: EdgeInsets.all(4.w),
-                              child: Row(children: [_buildUnitOption('Pcs')]),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  SizedBox(height: 16.h),
-
-                  Text(
-                    'Kategori',
-                    style: GoogleFonts.lexend(
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF201A1A),
-                    ),
-                  ),
-                  SizedBox(height: 8.h),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.grey[200],
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
-                    padding: EdgeInsets.all(4.w),
-                    child: Row(
-                      children: [
-                        _buildCategoryOption('Dimsum'),
-                        _buildCategoryOption('Barang'),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: 16.h),
-
-                  // Info message
-                  Container(
-                    padding: EdgeInsets.all(12.w),
-                    decoration: BoxDecoration(
-                      color: Colors.red[50],
-                      borderRadius: BorderRadius.circular(8.r),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: Colors.red[700],
-                          size: 18.sp,
-                        ),
-                        SizedBox(width: 10.w),
-                        Expanded(
-                          child: Text(
-                            'Item ini akan ditambahkan ke daftar restock hari ini. Pastikan jumlah sesuai dengan kapasitas penyimpanan.',
-                            style: GoogleFonts.lexend(
-                              fontSize: 11.sp,
-                              color: Colors.red[700],
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: 20.h),
-
-                  // Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _canAdd ? _handleAdd : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _primaryRed,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.grey[300],
-                        padding: EdgeInsets.symmetric(vertical: 16.h),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                      ),
-                      child: Text(
-                        'Tambah ke Daftar Restock',
-                        style: GoogleFonts.lexend(
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 20.h),
-                ],
+                ),
               ),
-            ),
-          ],
+              SizedBox(height: 20.h),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _canSave ? _save : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryRed,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.grey[300],
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(vertical: 16.h),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                  ),
+                  child: Text(
+                    _isEdit ? 'Simpan Perubahan' : 'Tambah Item Stok',
+                    style: GoogleFonts.lexend(
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildUnitOption(String label) {
-    final isSelected = _selectedUnit == label;
+  Widget _buildCategoryOption(String category) {
+    final isSelected = _selectedCategory == category;
 
     return Expanded(
       child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedUnit = label;
-          });
-        },
-        child: Container(
+        onTap: () => setState(() => _selectedCategory = category),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
           padding: EdgeInsets.symmetric(vertical: 10.h),
           decoration: BoxDecoration(
             color: isSelected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(8.r),
           ),
           child: Text(
-            label,
+            category,
             textAlign: TextAlign.center,
             style: GoogleFonts.lexend(
               fontSize: 12.sp,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
               color: isSelected ? _primaryRed : Colors.grey[600],
             ),
           ),
@@ -2668,33 +2482,100 @@ class _AddNewStockModalState extends State<_AddNewStockModal> {
     );
   }
 
-  Widget _buildCategoryOption(String label) {
-    final isSelected = _selectedCategory == label;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedCategory = label;
-          });
-        },
-        child: Container(
-          padding: EdgeInsets.symmetric(vertical: 10.h),
-          decoration: BoxDecoration(
-            color: isSelected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(8.r),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.lexend(
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w600,
-              color: isSelected ? _primaryRed : Colors.grey[600],
-            ),
+  Widget _buildFixedUnitField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Satuan',
+          style: GoogleFonts.lexend(
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF201A1A),
           ),
         ),
-      ),
+        SizedBox(height: 8.h),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF3F3),
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(color: const Color(0xFFFFD5D5)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.lock_outline_rounded, color: _primaryRed, size: 16.sp),
+              SizedBox(width: 8.w),
+              Text(
+                _fixedUnit,
+                style: GoogleFonts.lexend(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w800,
+                  color: _primaryRed,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInitialQuantityField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Jumlah Awal',
+          style: GoogleFonts.lexend(
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF201A1A),
+          ),
+        ),
+        SizedBox(height: 8.h),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.grey[100],
+            borderRadius: BorderRadius.circular(10.r),
+          ),
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+          child: Row(
+            children: [
+              IconButton(
+                onPressed: _decrementQuantity,
+                icon: Icon(Icons.remove, size: 18.sp, color: _primaryRed),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _quantityController,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.lexend(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w800,
+                    color: _primaryRed,
+                  ),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              IconButton(
+                onPressed: _incrementQuantity,
+                icon: Icon(Icons.add, size: 18.sp, color: _primaryRed),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

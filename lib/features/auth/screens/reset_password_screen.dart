@@ -51,6 +51,18 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     if (_formKey.currentState!.validate()) {
       final notifier = ref.read(authProvider.notifier);
       if (widget.userId != null && widget.userId!.isNotEmpty) {
+        final currentUser = ref.read(currentUserProvider);
+        final canResetDirectly =
+            currentUser != null &&
+            (currentUser.isOwner || currentUser.id == widget.userId);
+
+        if (!canResetDirectly) {
+          _showErrorDialog(
+            'Reset password langsung hanya bisa dilakukan oleh owner atau akun yang sedang login.',
+          );
+          return;
+        }
+
         notifier.resetPasswordByUserId(
           userId: widget.userId!,
           newPassword: _passwordController.text,

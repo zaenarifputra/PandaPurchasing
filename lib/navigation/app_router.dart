@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/route_constants.dart';
+import '../providers/auth_provider.dart';
 import '../features/auth/screens/splash_screen_v2.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/register_screen.dart';
@@ -28,6 +29,61 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: RouteConstants.splash,
     debugLogDiagnostics: false,
+    redirect: (context, state) {
+      final path = state.uri.path;
+      final authState = ref.read(authProvider);
+
+      final isAuthRoute = {
+        RouteConstants.splash,
+        RouteConstants.login,
+        RouteConstants.register,
+        RouteConstants.forgotPassword,
+        RouteConstants.resetPassword,
+      }.contains(path);
+
+      final isOwnerRoute = path.startsWith('/dashboard/owner');
+      final isPekerjaRoute = path.startsWith('/dashboard/pekerja');
+      final isRegisterRoute = path == RouteConstants.register;
+
+      return authState.maybeWhen(
+        authenticated: (user) {
+          final home =
+              user.isOwner
+                  ? RouteConstants.dashboardOwner
+                  : RouteConstants.dashboardPekerja;
+
+          if (path == RouteConstants.splash || path == RouteConstants.login) {
+            return home;
+          }
+
+          if (isRegisterRoute && !user.isOwner) {
+            return home;
+          }
+
+          if (isOwnerRoute && !user.isOwner) {
+            return RouteConstants.dashboardPekerja;
+          }
+
+          if (isPekerjaRoute && user.isOwner) {
+            return RouteConstants.dashboardOwner;
+          }
+
+          return null;
+        },
+        unauthenticated: () {
+          if (isAuthRoute) return null;
+          return RouteConstants.login;
+        },
+        error: (_) {
+          if (isAuthRoute) return null;
+          return RouteConstants.login;
+        },
+        orElse: () {
+          if (isAuthRoute) return null;
+          return RouteConstants.splash;
+        },
+      );
+    },
 
     // Route definitions
     routes: [

@@ -9,6 +9,8 @@ import '../services/stock_service.dart';
 class ProductRepositoryImpl implements ProductRepository {
   final ProductService _productService;
   final StockService _stockService;
+  static const int maxCategories = 10;
+  static const int maxProducts = 30;
 
   ProductRepositoryImpl({
     required ProductService productService,
@@ -19,8 +21,10 @@ class ProductRepositoryImpl implements ProductRepository {
   @override
   Future<List<Product>> getProducts() async {
     try {
+      final categoryNames = await _safeCategoryNameMap();
       final response = await _productService.getAllProducts();
-      final products = response.map((json) => _mapToProduct(json)).toList();
+      final products =
+          response.map((json) => _mapToProduct(json, categoryNames)).toList();
       return products;
     } catch (e) {
       throw Exception('Gagal mengambil data produk: ${e.toString()}');
@@ -35,7 +39,8 @@ class ProductRepositoryImpl implements ProductRepository {
       if (response == null) {
         throw Exception('Produk tidak ditemukan');
       }
-      return _mapToProduct(response);
+      final categoryNames = await _safeCategoryNameMap();
+      return _mapToProduct(response, categoryNames);
     } catch (e) {
       throw Exception('Gagal mengambil produk: ${e.toString()}');
     }
@@ -57,18 +62,14 @@ class ProductRepositoryImpl implements ProductRepository {
   Future<List<ProductCategory>> getCategories() async {
     try {
       final products = await getProducts();
-      final categories = <String, ProductCategory>{
-        'mix': const ProductCategory(id: 'mix', name: 'Dimsum Mix'),
-        'kukus_kecil': const ProductCategory(
-          id: 'kukus_kecil',
-          name: 'Dimsum Kukus Kecil',
-        ),
-        'kukus_besar': const ProductCategory(
-          id: 'kukus_besar',
-          name: 'Dimsum Kukus Besar',
-        ),
-        'mentai': const ProductCategory(id: 'mentai', name: 'Dimsum Mentai'),
-      };
+      final categories = <String, ProductCategory>{};
+
+      for (final category in await _safeProductCategories()) {
+        final id = category['id']?.toString() ?? '';
+        final name = category['name']?.toString() ?? '';
+        if (id.isEmpty || name.isEmpty) continue;
+        categories[id] = ProductCategory(id: id, name: name);
+      }
 
       for (final product in products) {
         categories[product.categoryId] = ProductCategory(
@@ -82,6 +83,81 @@ class ProductRepositoryImpl implements ProductRepository {
       );
     } catch (e) {
       throw Exception('Gagal mengambil kategori: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<ProductCategory> createCategory(String name) async {
+    try {
+      final normalizedName = name.trim();
+      if (normalizedName.isEmpty) {
+        throw Exception('Nama kategori tidak boleh kosong');
+      }
+
+      final categories = await getCategories();
+      if (categories.length >= maxCategories) {
+        throw Exception('Kategori menu maksimal $maxCategories kategori.');
+      }
+
+      final categoryId = _slugify(normalizedName);
+      if (categoryId.isEmpty) {
+        throw Exception('Nama kategori tidak valid');
+      }
+      if (categories.any((category) => category.id == categoryId)) {
+        throw Exception('Kategori "$normalizedName" sudah ada.');
+      }
+
+      final response = await _productService.createProductCategory({
+        'id': categoryId,
+        'name': normalizedName,
+        'sort_order': categories.length,
+      });
+      return _mapToProductCategory(response);
+    } catch (e) {
+      throw Exception('Gagal membuat kategori: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<ProductCategory> updateCategory(
+    ProductCategory category,
+    String name,
+  ) async {
+    try {
+      final normalizedName = name.trim();
+      if (normalizedName.isEmpty) {
+        throw Exception('Nama kategori tidak boleh kosong');
+      }
+
+      final categories = await getCategories();
+      if (categories.any(
+        (item) =>
+            item.id != category.id &&
+            item.name.toLowerCase() == normalizedName.toLowerCase(),
+      )) {
+        throw Exception('Kategori "$normalizedName" sudah ada.');
+      }
+
+      final response = await _productService.updateProductCategory(
+        category.id,
+        {'name': normalizedName},
+      );
+      return _mapToProductCategory(response);
+    } catch (e) {
+      throw Exception('Gagal mengedit kategori: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> deleteCategory(String categoryId) async {
+    try {
+      final products = await getProductsByCategory(categoryId);
+      if (products.isNotEmpty) {
+        throw Exception('Kategori masih memiliki produk.');
+      }
+      await _productService.deleteProductCategory(categoryId);
+    } catch (e) {
+      throw Exception('Gagal menghapus kategori: ${e.toString()}');
     }
   }
 
@@ -112,13 +188,17 @@ class ProductRepositoryImpl implements ProductRepository {
   @override
   Future<Product> createProduct(Product product) async {
     try {
+      final activeProducts = await _productService.countActiveProducts();
+      if (activeProducts >= maxProducts) {
+        throw Exception('Menu produk maksimal $maxProducts menu.');
+      }
+
+      await _ensureCategoryExists(product.categoryId, product.categoryName);
       final data = {
         'tipe': _mapTipeToDb(product.categoryId),
         'varian': _mapVarianToDb(product.name),
         'harga': product.price,
         'deskripsi': product.description,
-        'stock_unit': product.stockUnit,
-        'stock_category': product.stockCategory,
         'is_active': product.isAvailable,
       };
 
@@ -128,7 +208,8 @@ class ProductRepositoryImpl implements ProductRepository {
         unit: product.stockUnit,
         category: product.stockCategory,
       );
-      return _mapToProduct(response);
+      final categoryNames = await _safeCategoryNameMap();
+      return _mapToProduct(response, categoryNames);
     } catch (e) {
       throw Exception('Gagal membuat produk: ${e.toString()}');
     }
@@ -138,6 +219,7 @@ class ProductRepositoryImpl implements ProductRepository {
   Future<Product> updateProduct(Product product) async {
     try {
       final id = int.parse(product.id);
+      await _ensureCategoryExists(product.categoryId, product.categoryName);
       final currentProduct = await _productService.getProductById(id);
       final oldVarian = currentProduct?['varian']?.toString();
       final data = {
@@ -145,8 +227,6 @@ class ProductRepositoryImpl implements ProductRepository {
         'varian': _mapVarianToDb(product.name),
         'harga': product.price,
         'deskripsi': product.description,
-        'stock_unit': product.stockUnit,
-        'stock_category': product.stockCategory,
         'is_active': product.isAvailable,
       };
 
@@ -160,7 +240,8 @@ class ProductRepositoryImpl implements ProductRepository {
       if (oldVarian != null && oldVarian != newVarian) {
         await _cleanupUnusedProductStock(oldVarian);
       }
-      return _mapToProduct(response);
+      final categoryNames = await _safeCategoryNameMap();
+      return _mapToProduct(response, categoryNames);
     } catch (e) {
       throw Exception('Gagal update produk: ${e.toString()}');
     }
@@ -211,16 +292,24 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   // Helper method to map database response to Product model
-  Product _mapToProduct(Map<String, dynamic> json) {
+  Product _mapToProduct(
+    Map<String, dynamic> json, [
+    Map<String, String> categoryNames = const {},
+  ]) {
     final tipe = json['tipe'] as String;
     final varian = json['varian'] as String;
     final description = json['deskripsi']?.toString();
+    final categoryId = varian == 'mix' ? 'mix' : tipe;
+    final categoryName =
+        varian == 'mix'
+            ? categoryNames['mix'] ?? 'Dimsum Mix'
+            : categoryNames[tipe] ?? _formatTipeName(tipe);
 
     return Product(
       id: json['id'].toString(),
       name: _formatProductName(tipe, varian),
-      categoryId: varian == 'mix' ? 'mix' : tipe,
-      categoryName: varian == 'mix' ? 'Dimsum Mix' : _formatTipeName(tipe),
+      categoryId: categoryId,
+      categoryName: categoryName,
       description:
           description != null && description.trim().isNotEmpty
               ? description
@@ -358,6 +447,52 @@ class ProductRepositoryImpl implements ProductRepository {
         return 3;
       default:
         return 100;
+    }
+  }
+
+  ProductCategory _mapToProductCategory(Map<String, dynamic> json) {
+    return ProductCategory(
+      id: json['id'].toString(),
+      name: json['name'].toString(),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _safeProductCategories() async {
+    try {
+      return await _productService.getProductCategories();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<Map<String, String>> _safeCategoryNameMap() async {
+    final categories = await _safeProductCategories();
+    return {
+      for (final category in categories)
+        if (category['id'] != null && category['name'] != null)
+          category['id'].toString(): category['name'].toString(),
+    };
+  }
+
+  Future<void> _ensureCategoryExists(
+    String categoryId,
+    String categoryName,
+  ) async {
+    try {
+      final existing = await _safeProductCategories();
+      if (existing.any(
+        (category) => category['id']?.toString() == categoryId,
+      )) {
+        return;
+      }
+      await _productService.createProductCategory({
+        'id': categoryId,
+        'name': categoryName,
+        'sort_order': existing.length,
+      });
+    } catch (_) {
+      // Older databases may not have product_categories yet. Product writes can
+      // still proceed because the product row stores the category id in `tipe`.
     }
   }
 

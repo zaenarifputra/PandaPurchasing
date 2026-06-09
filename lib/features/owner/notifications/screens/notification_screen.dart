@@ -543,6 +543,12 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
               schema: 'public',
+              table: 'product_categories',
+              callback: (_) => _refreshNotifications(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
               table: 'restock_log',
               callback: (_) => _refreshNotifications(),
             )

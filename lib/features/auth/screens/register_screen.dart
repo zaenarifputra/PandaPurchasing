@@ -8,8 +8,8 @@ import '../../../providers/auth_provider.dart';
 
 /// Register Screen
 ///
-/// Screen untuk registrasi pekerja baru oleh owner.
-/// Owner tetap login setelah mendaftarkan pekerja.
+/// Screen untuk registrasi pekerja baru.
+/// Bisa dipakai calon pekerja dari login atau owner dari menu internal.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -54,6 +54,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final namaLengkap = _namaLengkapController.text.trim();
       final noTelepon = _normalizePhone(_nomorHpController.text);
       final username = _normalizeUsername(_usernameController.text);
+      final isOwnerCreating = ref.read(currentUserProvider)?.isOwner ?? false;
 
       // Call repository directly (owner stays logged in)
       final authRepo = ref.read(authRepositoryProvider);
@@ -69,7 +70,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
       _showPopUp(
         'Registrasi Berhasil!',
-        'Akun pekerja "$namaLengkap" berhasil didaftarkan.\n\nLogin nomor HP: $noTelepon\nUsername: $username',
+        isOwnerCreating
+            ? 'Akun pekerja "$namaLengkap" berhasil didaftarkan.\n\nLogin nomor HP: $noTelepon\nUsername: $username'
+            : 'Akun "$namaLengkap" berhasil dibuat.\n\nSilakan login menggunakan nomor HP $noTelepon atau username $username.',
         true,
         onClose: () {
           // Clear form
@@ -418,7 +421,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                         size: 20.sp,
                                       ),
                               label: Text(
-                                'Daftarkan Pekerja',
+                                'Daftar Akun Pekerja',
                                 style: GoogleFonts.lexend(
                                   fontSize: 16.sp,
                                   fontWeight: FontWeight.w700,
@@ -460,7 +463,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           SizedBox(width: 12.w),
                           Expanded(
                             child: Text(
-                              'Pekerja dapat login menggunakan nomor HP atau username. Nomor HP juga dipakai untuk lupa password.',
+                              'Pekerja dapat login menggunakan nomor HP atau username. Password dapat diganti sendiri dari Pengaturan Profil setelah login.',
                               style: GoogleFonts.lexend(
                                 fontSize: 12.sp,
                                 color: _textSecondary,

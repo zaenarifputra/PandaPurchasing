@@ -163,6 +163,35 @@ class StockService {
     }
   }
 
+  /// Update stock item by row id. Used by owner stock item CRUD.
+  Future<Map<String, dynamic>> updateStockById({
+    required int id,
+    required String namaBahan,
+    required int quantity,
+    String? unit,
+    String? category,
+  }) async {
+    try {
+      final data = <String, dynamic>{
+        'nama_bahan': namaBahan,
+        'jumlah': quantity,
+      };
+      if (unit != null) data['satuan'] = unit;
+      if (category != null) data['kategori'] = category;
+
+      final response =
+          await _supabaseService.client
+              .from('stok_bahan')
+              .update(data)
+              .eq('id', id)
+              .select()
+              .single();
+      return response;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// Delete stock row by bahan name when its product has been removed.
   Future<void> deleteStockByBahan(String namaBahan) async {
     try {

@@ -5,7 +5,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../providers/auth_provider.dart';
 
 class LupaPasswordScreen extends ConsumerStatefulWidget {
@@ -24,18 +23,11 @@ class _LupaPasswordScreenState extends ConsumerState<LupaPasswordScreen> {
   static const Color _primaryRed = Color(0xFFB71C1C);
   static const Color _textPrimary = Color(0xFF201A1A);
   static const Color _textSecondary = Color(0xFF534341);
-  static const String _emailDomain = 'pandapurchasing.com';
 
   @override
   void dispose() {
     _usernameController.dispose();
     super.dispose();
-  }
-
-  String _generateEmail(String username) {
-    final value = username.trim();
-    if (value.contains('@')) return value;
-    return '$value@$_emailDomain';
   }
 
   /// Generate a random secure password
@@ -60,55 +52,16 @@ class _LupaPasswordScreenState extends ConsumerState<LupaPasswordScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final supabase = Supabase.instance.client;
-
       // Gunakan auth repository untuk mencari user berdasarkan nomor telepon
       final authRepo = ref.read(authRepositoryProvider);
       final user = await authRepo.findUserByPhone(input);
       final username = user.username;
-
-      final email = _generateEmail(username);
       final newPassword = _generateRandomPassword();
 
-      // Save owner's current session
-      final ownerSession = supabase.auth.currentSession;
-      final ownerRefreshToken = ownerSession?.refreshToken;
-
-      // 2. Use Supabase Admin approach: update password via auth admin
-      //    Since we can't use admin API from client, we use resetPasswordForEmail + OTP flow
-      //    Alternative: directly update via the owner's elevated access
-      //    For this implementation, we'll use the admin updateUserById if available
-      //    or generate a new password by signing in temporarily
-
-      // Try direct approach: update the user's password through database
-      // We'll use a server-side approach via Supabase Edge Function or RPC
-      try {
-        // Try RPC function first (if exists)
-        await supabase.rpc(
-          'reset_user_password',
-          params: {'p_username': username, 'p_new_password': newPassword},
-        );
-      } catch (rpcError) {
-        // RPC doesn't exist - fallback: send reset email
-        // We'll use the reset password for email approach
-        await supabase.auth.resetPasswordForEmail(email);
-
-        // Since we can't change password without the old one from client side,
-        // we'll update the user record to store the new password
-        // and notify the owner that the password was sent via email
-
-        // For now, generate password and store it in the database
-        // The actual auth password update needs server-side handling
-      }
-
-      // Restore owner session if needed
-      if (ownerRefreshToken != null) {
-        try {
-          await supabase.auth.setSession(ownerRefreshToken);
-        } catch (_) {
-          // Session might still be valid
-        }
-      }
+      await authRepo.resetPasswordByUserId(
+        userId: user.id,
+        newPassword: newPassword,
+      );
 
       if (!mounted) return;
       setState(() {
@@ -118,10 +71,6 @@ class _LupaPasswordScreenState extends ConsumerState<LupaPasswordScreen> {
       });
 
       _showPasswordResult(username, newPassword);
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showPopUp('Gagal', 'Gagal mereset password: ${e.message}', false);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);

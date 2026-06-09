@@ -17,6 +17,15 @@ abstract class ProductRepository {
   /// Get all categories
   Future<List<ProductCategory>> getCategories();
 
+  /// Create menu category
+  Future<ProductCategory> createCategory(String name);
+
+  /// Rename menu category and move products to the new category id
+  Future<ProductCategory> updateCategory(ProductCategory category, String name);
+
+  /// Delete empty menu category
+  Future<void> deleteCategory(String categoryId);
+
   /// Search products
   Future<List<Product>> searchProducts(String query);
 

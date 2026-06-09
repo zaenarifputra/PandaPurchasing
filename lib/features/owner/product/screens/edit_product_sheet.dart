@@ -23,8 +23,7 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
   late TextEditingController _nameController;
   late TextEditingController _descController;
   late TextEditingController _priceController;
-  late String _selectedStockUnit;
-  late String _selectedStockCategory;
+  late String _selectedCategory;
   bool _isSubmitting = false;
   bool _isDeleting = false;
 
@@ -36,8 +35,12 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
     _priceController = TextEditingController(
       text: widget.product.price.toString(),
     );
-    _selectedStockUnit = widget.product.stockUnit;
-    _selectedStockCategory = widget.product.stockCategory;
+    _selectedCategory = _categoryLabelFromProductCategory(
+      ProductCategory(
+        id: widget.product.categoryId,
+        name: widget.product.categoryName,
+      ),
+    );
   }
 
   @override
@@ -51,6 +54,83 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
   int _parsePrice() {
     final digits = _priceController.text.replaceAll(RegExp(r'[^0-9]'), '');
     return int.tryParse(digits) ?? 0;
+  }
+
+  String _categoryId(String label, List<ProductCategory> categories) {
+    for (final category in categories) {
+      if (_categoryLabelFromProductCategory(category) == label) {
+        return category.id;
+      }
+    }
+    return _slugify(label);
+  }
+
+  String _categoryName(String label, List<ProductCategory> categories) {
+    for (final category in categories) {
+      if (_categoryLabelFromProductCategory(category) == label) {
+        return category.name;
+      }
+    }
+    return label;
+  }
+
+  List<String> _categoryLabels(AsyncValue<List<ProductCategory>> asyncValue) {
+    final labels = <String>[];
+    asyncValue.whenData((categories) {
+      for (final category in categories) {
+        if (category.id.toLowerCase() == 'saos') continue;
+        final label = _categoryLabelFromProductCategory(category);
+        if (!labels.contains(label)) labels.add(label);
+      }
+    });
+    if (!labels.contains(_selectedCategory)) labels.add(_selectedCategory);
+    return labels;
+  }
+
+  String _categoryLabelFromProductCategory(ProductCategory category) {
+    switch (category.id) {
+      case 'kukus_besar':
+        return 'Kukus Besar';
+      case 'kukus_kecil':
+        return 'Kukus Kecil';
+      case 'mentai':
+        return 'Mentai Series';
+      case 'mix':
+        return 'Mix';
+      default:
+        return category.name.replaceFirst('Dimsum ', '');
+    }
+  }
+
+  String _slugify(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
+  }
+
+  bool _looksLikeStockOnlyItem(String value) {
+    final lower = value.toLowerCase();
+    const stockOnlyKeywords = [
+      'saus',
+      'sambal',
+      'chili',
+      'mentai sauce',
+      'kemasan',
+      'plastik',
+      'sumpit',
+      'tusuk',
+      'sendok',
+      'garpu',
+      'tisu',
+      'cup',
+      'mika',
+      'box',
+      'barang',
+    ];
+    return stockOnlyKeywords.any(lower.contains);
   }
 
   Future<void> _save() async {
@@ -68,16 +148,28 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
       return;
     }
 
+    if (_looksLikeStockOnlyItem(name) || _looksLikeStockOnlyItem(description)) {
+      AppDialogs.showStatusDialog(
+        context,
+        isSuccess: false,
+        title: 'Gunakan Menu Restock',
+        message:
+            'Saus, kemasan, dan barang operasional tidak memiliki harga jual. Tambahkan item tersebut dari halaman Restock.',
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
     try {
       final repository = ref.read(productRepositoryProvider);
+      final categories = await ref.read(categoriesProvider.future);
       final updated = await repository.updateProduct(
         widget.product.copyWith(
           name: name,
+          categoryId: _categoryId(_selectedCategory, categories),
+          categoryName: _categoryName(_selectedCategory, categories),
           description: description,
           price: price,
-          stockUnit: _selectedStockUnit,
-          stockCategory: _selectedStockCategory,
         ),
       );
 
@@ -90,6 +182,7 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
       );
 
       ref.invalidate(productsProvider);
+      ref.invalidate(categoriesProvider);
       ref.invalidate(productsByCategoryProvider);
       ref.invalidate(filteredProductsProvider);
       ref.invalidate(allStockItemsProvider);
@@ -150,6 +243,9 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final categoryLabels = _categoryLabels(categoriesAsync);
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -196,31 +292,20 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
             _buildTextField(controller: _nameController),
             SizedBox(height: 20.h),
 
+            _buildLabel('Kategori Menu'),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children:
+                  categoryLabels.map((c) => _buildCategoryChip(c)).toList(),
+            ),
+            SizedBox(height: 20.h),
+
             // Jumlah/Isi Varian
             _buildLabel('Jumlah/Varian'),
             SizedBox(height: 8.h),
             _buildTextField(controller: _descController),
-            SizedBox(height: 20.h),
-
-            _buildLabel('Satuan Restock'),
-            SizedBox(height: 8.h),
-            Wrap(
-              spacing: 8.w,
-              runSpacing: 8.h,
-              children: [_buildStockUnitChip('Pcs', 'pcs')],
-            ),
-            SizedBox(height: 20.h),
-
-            _buildLabel('Kategori Restock'),
-            SizedBox(height: 8.h),
-            Wrap(
-              spacing: 8.w,
-              runSpacing: 8.h,
-              children: [
-                _buildStockCategoryChip('Dimsum'),
-                _buildStockCategoryChip('Barang'),
-              ],
-            ),
             SizedBox(height: 20.h),
 
             // Harga Jual
@@ -334,10 +419,10 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
     );
   }
 
-  Widget _buildStockUnitChip(String label, String value) {
-    final isSelected = _selectedStockUnit == value;
+  Widget _buildCategoryChip(String label) {
+    final isSelected = _selectedCategory == label;
     return GestureDetector(
-      onTap: () => setState(() => _selectedStockUnit = value),
+      onTap: () => setState(() => _selectedCategory = label),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
         decoration: BoxDecoration(
@@ -348,29 +433,7 @@ class _EditProductSheetState extends ConsumerState<EditProductSheet> {
           label,
           style: GoogleFonts.lexend(
             fontSize: 12.sp,
-            fontWeight: FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF757575),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStockCategoryChip(String label) {
-    final isSelected = _selectedStockCategory == label;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedStockCategory = label),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFB71C1C) : const Color(0xFFF5F5F5),
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.lexend(
-            fontSize: 12.sp,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
             color: isSelected ? Colors.white : const Color(0xFF757575),
           ),
         ),
