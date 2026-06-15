@@ -18,6 +18,7 @@ class NotificationService {
   RealtimeChannel? _rusakChannel;
   RealtimeChannel? _restockChannel;
   RealtimeChannel? _produkChannel;
+  RealtimeChannel? _appNotificationChannel;
   int _badgeCount = 0;
   bool _isEnabled = true;
 
@@ -178,6 +179,24 @@ class NotificationService {
           },
         );
     _produkChannel?.subscribe();
+
+    _appNotificationChannel?.unsubscribe();
+    _appNotificationChannel = _supabase
+        .channel('public:app_notifications_local')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'app_notifications',
+          callback: (payload) {
+            final record = payload.newRecord;
+            if (record['type']?.toString() != 'stok') return;
+            showNotification(
+              title: record['title']?.toString() ?? 'Update Stok',
+              body: record['message']?.toString() ?? 'Data stok diperbarui.',
+            );
+          },
+        );
+    _appNotificationChannel?.subscribe();
   }
 
   Future<void> _showTransactionNotification(Map<String, dynamic> data) async {
@@ -211,10 +230,12 @@ class NotificationService {
     _rusakChannel?.unsubscribe();
     _restockChannel?.unsubscribe();
     _produkChannel?.unsubscribe();
+    _appNotificationChannel?.unsubscribe();
     _transaksiChannel = null;
     _rusakChannel = null;
     _restockChannel = null;
     _produkChannel = null;
+    _appNotificationChannel = null;
     _resetBadgeCount();
   }
 

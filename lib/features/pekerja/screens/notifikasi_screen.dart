@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/dialog_utils.dart';
-import '../../../data/services/app_notification_service.dart';
 import '../../../data/services/storage_service.dart';
 import '../providers/notification_provider.dart';
 import '../providers/ui_provider.dart';
@@ -21,7 +20,6 @@ class NotifikasiScreen extends ConsumerStatefulWidget {
 }
 
 class _NotifikasiScreenState extends ConsumerState<NotifikasiScreen> {
-  final _notificationService = AppNotificationService();
   final _storageService = StorageService();
 
   List<({String label, NotificationType type})> get _categories => const [
@@ -159,13 +157,6 @@ class _NotifikasiScreenState extends ConsumerState<NotifikasiScreen> {
       pekerjaDismissedNotificationIdsKey,
       dismissed.toList(),
     );
-
-    final dbIds = notifications.map((n) => n.dbId).whereType<int>().toList();
-    if (dbIds.isNotEmpty) {
-      try {
-        await _notificationService.deleteNotifications(dbIds);
-      } catch (_) {}
-    }
 
     ref.invalidate(pekerjaNotificationsProvider);
   }

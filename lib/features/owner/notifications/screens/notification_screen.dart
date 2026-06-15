@@ -35,6 +35,7 @@ class _NotifItem {
 }
 
 enum _NotifType {
+  stok,
   stokKritis,
   stokMenipis,
   transaksi,
@@ -67,11 +68,14 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
       final type = row['type']?.toString();
       final sourceTable = row['source_table']?.toString();
       final sourceId = row['source_id']?.toString();
-      final sourceKey = _notificationSourceKey(
-        type: type,
-        sourceTable: sourceTable,
-        sourceId: sourceId,
-      );
+      final sourceKey =
+          type == 'stok'
+              ? null
+              : _notificationSourceKey(
+                type: type,
+                sourceTable: sourceTable,
+                sourceId: sourceId,
+              );
       if (dismissedIds.contains(id) ||
           (sourceKey != null && dismissedIds.contains(sourceKey))) {
         continue;
@@ -351,6 +355,8 @@ final _notificationsProvider = FutureProvider<List<_NotifItem>>((ref) async {
 
 _NotifType _mapNotifType(String? type) {
   switch (type) {
+    case 'stok':
+      return _NotifType.stok;
     case 'transaksi':
       return _NotifType.transaksi;
     case 'restock':
@@ -428,6 +434,10 @@ String _formatProductName(String varian) {
 }
 
 String _notificationDedupeKey(_NotifItem item) {
+  if (item.type == _NotifType.stok) {
+    return item.id;
+  }
+
   if (item.type == _NotifType.restock) {
     return _restockSignatureFromText('${item.title} ${item.description}') ??
         _normalizeText('${item.type.name}:${item.title}:${item.description}');
@@ -693,6 +703,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
             final categories = <({String label, _NotifType type})>[
               (label: 'TRANSAKSI', type: _NotifType.transaksi),
               (label: 'PRODUK', type: _NotifType.produk),
+              (label: 'STOK', type: _NotifType.stok),
               (label: 'RESTOCK', type: _NotifType.restock),
               (label: 'STOK RUSAK', type: _NotifType.stokRusak),
               (label: 'STOK KRITIS', type: _NotifType.stokKritis),
@@ -782,6 +793,10 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
     IconData icon;
     Color bgColor;
     switch (notif.type) {
+      case _NotifType.stok:
+        icon = Icons.inventory_2_outlined;
+        bgColor = const Color(0xFF0F766E);
+        break;
       case _NotifType.stokKritis:
         icon = Icons.inventory_2_outlined;
         bgColor = const Color(0xFFB71C1C);
@@ -1046,6 +1061,8 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
 
   IconData _notifTypeIcon(_NotifType type) {
     switch (type) {
+      case _NotifType.stok:
+        return Icons.inventory_2_outlined;
       case _NotifType.stokKritis:
         return Icons.inventory_2_outlined;
       case _NotifType.stokMenipis:
@@ -1063,6 +1080,8 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
 
   Color _notifTypeColor(_NotifType type) {
     switch (type) {
+      case _NotifType.stok:
+        return const Color(0xFF0F766E);
       case _NotifType.stokKritis:
         return const Color(0xFFB71C1C);
       case _NotifType.stokMenipis:
@@ -1080,6 +1099,8 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
 
   String _notifTypeLabel(_NotifType type) {
     switch (type) {
+      case _NotifType.stok:
+        return 'STOK';
       case _NotifType.stokKritis:
         return 'STOK KRITIS';
       case _NotifType.stokMenipis:

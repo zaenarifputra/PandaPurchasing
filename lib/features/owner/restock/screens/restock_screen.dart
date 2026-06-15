@@ -611,6 +611,17 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
           ),
         );
 
+        if (result.initialQuantity <= 0) {
+          await AppNotificationService().createNotification(
+            type: 'stok',
+            title: 'Item Stok Ditambahkan',
+            message:
+                '${createdStock.name} ditambahkan ke kategori ${result.category}.',
+            sourceTable: 'stok_bahan',
+            sourceId: createdStock.id,
+          );
+        }
+
         if (result.initialQuantity > 0) {
           final currentUser = ref.read(currentUserProvider);
           if (currentUser == null) {
@@ -641,12 +652,32 @@ class _RestockScreenState extends ConsumerState<RestockScreen>
           );
         }
       } else {
+        final oldName = item.name;
+        final oldCategory = _displayCategoryForStockItem(item);
         await stockRepository.updateStockItem(
           item.copyWith(
             name: result.name,
             unit: StockUnit.pcs,
             category: result.category,
           ),
+        );
+        final changes = <String>[];
+        if (oldName != result.name) {
+          changes.add('nama dari $oldName menjadi ${result.name}');
+        }
+        if (oldCategory != result.category) {
+          changes.add('kategori dari $oldCategory menjadi ${result.category}');
+        }
+
+        await AppNotificationService().createNotification(
+          type: 'stok',
+          title: 'Item Stok Diperbarui',
+          message:
+              changes.isEmpty
+                  ? '${result.name} berhasil diperbarui.'
+                  : '${result.name} berhasil diperbarui: ${changes.join(', ')}.',
+          sourceTable: 'stok_bahan',
+          sourceId: item.id,
         );
       }
 

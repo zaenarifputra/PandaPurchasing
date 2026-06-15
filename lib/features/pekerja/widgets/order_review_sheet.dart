@@ -8,13 +8,22 @@ import '../providers/cart_provider.dart';
 /// Bottom sheet review pesanan sebelum ke metode pembayaran.
 /// Layout mirip "Pilih Bahan Mix" — setengah layar, list item + total.
 /// Mendukung +/- quantity dan batalkan seluruh pesanan.
-class OrderReviewSheet extends ConsumerWidget {
-  final VoidCallback onLanjut;
+class OrderReviewSheet extends ConsumerStatefulWidget {
+  final void Function(String plasticSize) onLanjut;
 
   const OrderReviewSheet({super.key, required this.onLanjut});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrderReviewSheet> createState() => _OrderReviewSheetState();
+}
+
+class _OrderReviewSheetState extends ConsumerState<OrderReviewSheet> {
+  static const _plasticOptions = ['Plastik Kecil', 'Plastik Besar'];
+
+  String _selectedPlastic = _plasticOptions.first;
+
+  @override
+  Widget build(BuildContext context) {
     final cartItems = ref.watch(cartProvider);
     final totalPrice = ref.watch(cartTotalPriceProvider);
 
@@ -87,6 +96,39 @@ class OrderReviewSheet extends ConsumerWidget {
 
           const Divider(height: 24),
 
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Plastik',
+              style: AppTextStyles.labelSemiBold.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          Row(
+            children:
+                _plasticOptions
+                    .map(
+                      (option) => Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: option == _plasticOptions.first ? 8 : 0,
+                            left: option == _plasticOptions.last ? 8 : 0,
+                          ),
+                          child: _buildPlasticOption(option),
+                        ),
+                      ),
+                    )
+                    .toList(),
+          ),
+
+          const Divider(height: 24),
+
           // Total
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -120,7 +162,7 @@ class OrderReviewSheet extends ConsumerWidget {
               child: InkWell(
                 onTap: () {
                   Navigator.of(context).pop();
-                  onLanjut();
+                  widget.onLanjut(_selectedPlastic);
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
@@ -177,6 +219,54 @@ class OrderReviewSheet extends ConsumerWidget {
 
           const SizedBox(height: 8),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPlasticOption(String option) {
+    final selected = _selectedPlastic == option;
+
+    return InkWell(
+      onTap: () => setState(() => _selectedPlastic = option),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color:
+              selected
+                  ? AppColors.primary.withValues(alpha: 0.08)
+                  : const Color(0xFFFAFAFA),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.primary : const Color(0xFFE8E8E8),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected ? AppColors.primary : AppColors.textSecondary,
+              size: 16,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                option,
+                style: AppTextStyles.labelSemiBold.copyWith(
+                  fontSize: 12,
+                  color: selected ? AppColors.primary : AppColors.textSecondary,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -254,7 +344,8 @@ class OrderReviewSheet extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.product.name + (item.catatan != null ? ' (${item.catatan})' : ''),
+                  item.product.name +
+                      (item.catatan != null ? ' (${item.catatan})' : ''),
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontSize: 13,
                     color: AppColors.textPrimary,

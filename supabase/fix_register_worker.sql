@@ -7,7 +7,20 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 ALTER TABLE public.users
-  ADD COLUMN IF NOT EXISTS no_telepon TEXT;
+  ADD COLUMN IF NOT EXISTS email TEXT,
+  ADD COLUMN IF NOT EXISTS no_telepon TEXT,
+  ADD COLUMN IF NOT EXISTS name TEXT;
+
+UPDATE public.users
+SET name = COALESCE(
+  NULLIF(trim(name), ''),
+  NULLIF(trim(nama_lengkap), ''),
+  NULLIF(trim(username), ''),
+  id::TEXT
+);
+
+ALTER TABLE public.users
+  ALTER COLUMN name SET NOT NULL;
 
 UPDATE auth.users
 SET confirmation_token = COALESCE(confirmation_token, ''),
@@ -55,6 +68,68 @@ GRANT EXECUTE ON FUNCTION public.get_user_by_username(
   TEXT
 ) TO anon, authenticated;
 
+CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $handle_new_auth_user$
+DECLARE
+  v_username TEXT;
+  v_name TEXT;
+BEGIN
+  v_username := COALESCE(
+    NEW.raw_user_meta_data ->> 'username',
+    split_part(NEW.email, '@', 1),
+    NEW.id::TEXT
+  );
+
+  v_name := COALESCE(
+    NULLIF(trim(NEW.raw_user_meta_data ->> 'nama_lengkap'), ''),
+    NULLIF(trim(NEW.raw_user_meta_data ->> 'name'), ''),
+    v_username
+  );
+
+  INSERT INTO public.users (
+    id,
+    username,
+    password_hash,
+    role,
+    nama_lengkap,
+    name,
+    is_active,
+    email,
+    no_telepon
+  )
+  VALUES (
+    NEW.id,
+    lower(trim(v_username)),
+    'managed_by_supabase_auth',
+    COALESCE(NEW.raw_user_meta_data ->> 'role', 'pekerja'),
+    v_name,
+    v_name,
+    true,
+    lower(NEW.email),
+    NEW.raw_user_meta_data ->> 'no_telepon'
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    username = EXCLUDED.username,
+    role = EXCLUDED.role,
+    nama_lengkap = EXCLUDED.nama_lengkap,
+    name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    no_telepon = EXCLUDED.no_telepon,
+    updated_at = now();
+
+  RETURN NEW;
+END;
+$handle_new_auth_user$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_auth_user();
+
 CREATE OR REPLACE FUNCTION public.create_auth_pekerja(
   p_username TEXT,
   p_nama_lengkap TEXT,
@@ -71,6 +146,7 @@ DECLARE
   v_owner BOOLEAN;
   v_user_id UUID := gen_random_uuid();
   v_username TEXT := lower(trim(p_username));
+  v_name TEXT := trim(p_nama_lengkap);
   v_email TEXT := lower(trim(p_email));
   v_identity_id_type TEXT;
   v_profile public.users;
@@ -93,6 +169,10 @@ BEGIN
 
   IF v_username IS NULL OR v_username = '' THEN
     RAISE EXCEPTION 'Username wajib diisi';
+  END IF;
+
+  IF v_name IS NULL OR length(v_name) < 2 THEN
+    RAISE EXCEPTION 'Nama lengkap wajib diisi';
   END IF;
 
   IF v_email IS NULL OR v_email = '' THEN
@@ -142,7 +222,8 @@ BEGIN
     jsonb_build_object(
       'role', 'pekerja',
       'username', v_username,
-      'nama_lengkap', p_nama_lengkap,
+      'nama_lengkap', v_name,
+      'name', v_name,
       'no_telepon', p_no_telepon
     ),
     'authenticated',
@@ -218,7 +299,9 @@ BEGIN
     password_hash,
     role,
     nama_lengkap,
+    name,
     is_active,
+    email,
     no_telepon
   )
   VALUES (
@@ -226,8 +309,10 @@ BEGIN
     v_username,
     'managed_by_supabase_auth',
     'pekerja',
-    p_nama_lengkap,
+    v_name,
+    v_name,
     true,
+    v_email,
     NULLIF(trim(p_no_telepon), '')
   )
   ON CONFLICT (id) DO UPDATE SET
@@ -235,7 +320,9 @@ BEGIN
     password_hash = EXCLUDED.password_hash,
     role = EXCLUDED.role,
     nama_lengkap = EXCLUDED.nama_lengkap,
+    name = EXCLUDED.name,
     is_active = EXCLUDED.is_active,
+    email = EXCLUDED.email,
     no_telepon = EXCLUDED.no_telepon,
     updated_at = now()
   RETURNING * INTO v_profile;

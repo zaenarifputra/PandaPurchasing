@@ -35,7 +35,9 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<UserModel> login(String username, String password) async {
     try {
       final input = username.trim();
-      debugPrint('[AUTH] Login input: $input');
+      if (kDebugMode) {
+        debugPrint('[AUTH] Login input: $input');
+      }
 
       final loginTarget = await _resolveLoginTarget(input);
       final emailCandidates = loginTarget.emailCandidates;
@@ -45,7 +47,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
       for (final email in emailCandidates) {
         try {
-          debugPrint('[AUTH] Trying login email: $email');
+          if (kDebugMode) {
+            debugPrint('[AUTH] Trying login email: $email');
+          }
           authResponse = await _supabaseService
               .signInWithPassword(email: email, password: password)
               .timeout(_authTimeout);
@@ -108,7 +112,9 @@ class AuthRepositoryImpl implements AuthRepository {
     } on TimeoutException {
       throw Exception('Koneksi terlalu lama. Periksa internet lalu coba lagi.');
     } catch (e) {
-      debugPrint('[AUTH] Login error: ${e.runtimeType} - $e');
+      if (kDebugMode) {
+        debugPrint('[AUTH] Login error: ${e.runtimeType} - $e');
+      }
       if (e.toString().contains('Exception:')) rethrow;
       throw Exception('Login gagal: ${e.toString()}');
     }
@@ -176,6 +182,12 @@ class AuthRepositoryImpl implements AuthRepository {
       if (msg.contains('users_no_telepon_unique')) {
         throw Exception('Nomor HP sudah terdaftar');
       }
+      if (msg.contains('column "name"') ||
+          (msg.contains('not-null constraint') && msg.contains('"name"'))) {
+        throw Exception(
+          'Database registrasi belum sinkron. Jalankan SQL fix registrasi terbaru di Supabase lalu coba lagi.',
+        );
+      }
       if (msg.contains('Email sudah')) rethrow;
       if (msg.contains('duplicate key') || msg.contains('already exists')) {
         throw Exception('Akun dengan data tersebut sudah terdaftar');
@@ -234,7 +246,9 @@ class AuthRepositoryImpl implements AuthRepository {
       }
 
       if (userData['role'] != 'pekerja') {
-        throw Exception('Reset password nomor HP hanya tersedia untuk pekerja.');
+        throw Exception(
+          'Reset password nomor HP hanya tersedia untuk pekerja.',
+        );
       }
 
       return _mapToUserModel(userData);
@@ -410,6 +424,13 @@ class AuthRepositoryImpl implements AuthRepository {
             'Konfigurasi database registrasi perlu diperbarui. Jalankan migration terbaru lalu coba lagi.',
           );
         }
+        if (message.contains('column "name"') ||
+            (pgMsg.contains('not-null constraint') &&
+                pgMsg.contains('"name"'))) {
+          throw Exception(
+            'Database registrasi belum sinkron. Jalankan SQL fix registrasi terbaru di Supabase lalu coba lagi.',
+          );
+        }
       }
 
       final rpcMissing =
@@ -566,7 +587,10 @@ class AuthRepositoryImpl implements AuthRepository {
       id: userData['id']?.toString() ?? fallbackId ?? '',
       username: userData['username']?.toString() ?? fallbackUsername ?? '',
       role: userData['role']?.toString() ?? 'pekerja',
-      namaLengkap: userData['nama_lengkap']?.toString() ?? '',
+      namaLengkap:
+          userData['nama_lengkap']?.toString() ??
+          userData['name']?.toString() ??
+          '',
       email: userData['email']?.toString(),
       noTelepon: userData['no_telepon']?.toString(),
       isActive: userData['is_active'] as bool? ?? true,

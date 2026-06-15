@@ -106,6 +106,13 @@ class TransactionRepositoryImpl implements TransactionRepository {
             if (item.catatan != null) {
               map['catatan'] = item.catatan;
             }
+            final extraStock = _extraStockFromCatatan(
+              item.catatan,
+              item.quantity,
+            );
+            if (extraStock.isNotEmpty) {
+              map['extra_stock'] = extraStock;
+            }
             return map;
           }).toList();
 
@@ -113,9 +120,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
       final metodePembayaran =
           transaction.paymentMethod == PaymentMethod.qris ? 'qris' : 'tunai';
 
-      debugPrint(
-        '[TRX] Calling RPC buat_transaksi with ${rpcItems.length} items...',
-      );
+      if (kDebugMode) {
+        debugPrint(
+          '[TRX] Calling RPC buat_transaksi with ${rpcItems.length} items...',
+        );
+      }
 
       // Panggil RPC — atomic (stok + transaksi dalam 1 operasi)
       final rpcResult = await _transactionService.createTransactionViaRpc(
@@ -124,7 +133,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
         metodePembayaran: metodePembayaran,
       );
 
-      debugPrint('[TRX] RPC success: $rpcResult');
+      if (kDebugMode) {
+        debugPrint('[TRX] RPC success: $rpcResult');
+      }
 
       // Construct transaction from RPC result + original data
       // (skip secondary getTransactionById call to avoid potential failures)
@@ -152,7 +163,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
                 : transaction.items,
       );
     } catch (e) {
-      debugPrint('[TRX] Error: $e');
+      if (kDebugMode) {
+        debugPrint('[TRX] Error: $e');
+      }
       final msg = e.toString();
       final lowerMsg = msg.toLowerCase();
       if (lowerMsg.contains('stok') && lowerMsg.contains('tidak mencukupi')) {
@@ -415,6 +428,57 @@ class TransactionRepositoryImpl implements TransactionRepository {
       default:
         return label;
     }
+  }
+
+  List<Map<String, dynamic>> _extraStockFromCatatan(
+    String? catatan,
+    int quantity,
+  ) {
+    if (catatan == null || catatan.trim().isEmpty) return const [];
+
+    final extraStock = <Map<String, dynamic>>[];
+    final sauceName = _catatanValue(catatan, 'Saus');
+    if (sauceName != null) {
+      extraStock.add({
+        'nama_bahan': _parseExtraStockName(sauceName),
+        'qty': quantity,
+      });
+    }
+
+    final plasticName = _catatanValue(catatan, 'Plastik');
+    if (plasticName != null) {
+      extraStock.add({
+        'nama_bahan': _parseExtraStockName(plasticName),
+        'qty': 1,
+      });
+    }
+
+    return extraStock;
+  }
+
+  String? _catatanValue(String catatan, String label) {
+    final match = RegExp('$label:\\s*([^|]+)').firstMatch(catatan);
+    final value = match?.group(1)?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  String _parseExtraStockName(String label) {
+    final normalized = label.toLowerCase().replaceAll('_', ' ').trim();
+    if (normalized.contains('saus sambal')) return 'saus_sambal';
+    if (normalized.contains('saus mentai')) return 'saus_mentai';
+    if (normalized.contains('chili oil') || normalized.contains('chilli oil')) {
+      return 'chili_oil';
+    }
+    if (normalized.contains('mayones') || normalized.contains('mayo')) {
+      return 'mayones';
+    }
+    if (normalized.contains('saus tomat')) return 'saus_tomat';
+    if (normalized.contains('plastik besar')) return 'plastik_besar';
+    if (normalized.contains('plastik kecil')) return 'plastik_kecil';
+    return normalized
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
   }
 
   /// Parse metode pembayaran dari database

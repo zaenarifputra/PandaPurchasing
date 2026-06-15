@@ -34,7 +34,9 @@ class AppNotificationService {
       });
       return true;
     } catch (e) {
-      debugPrint('Gagal membuat app notification: $e');
+      if (kDebugMode) {
+        debugPrint('Gagal membuat app notification: $e');
+      }
       return false;
     }
   }

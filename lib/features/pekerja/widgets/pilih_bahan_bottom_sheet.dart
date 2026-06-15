@@ -9,7 +9,12 @@ class PilihBahanBottomSheet extends StatefulWidget {
   final int maxSelection;
   final List<String> availableBahan;
   final List<String> initialSelection;
-  final void Function(List<String> selectedBahan, String preparation) onConfirm;
+  final List<String> sauceOptions;
+  final void Function(
+    List<String> selectedBahan,
+    String preparation,
+    String? sauce,
+  ) onConfirm;
 
   const PilihBahanBottomSheet({
     super.key,
@@ -17,6 +22,14 @@ class PilihBahanBottomSheet extends StatefulWidget {
     this.maxSelection = 4,
     required this.availableBahan,
     this.initialSelection = const [],
+    this.sauceOptions = const [
+      'Tanpa Saus',
+      'Saus Sambal',
+      'Saus Mentai',
+      'Chili Oil',
+      'Mayones',
+      'Saus Tomat',
+    ],
     required this.onConfirm,
   });
 
@@ -27,6 +40,7 @@ class PilihBahanBottomSheet extends StatefulWidget {
 class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
   late Map<String, int> _counts;
   String _selectedPreparation = 'Kukus';
+  String _selectedSauce = 'Tanpa Saus';
 
   int get _selectedCount =>
       _counts.values.fold(0, (total, count) => total + count);
@@ -148,7 +162,11 @@ class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
       for (final entry in _counts.entries)
         for (var i = 0; i < entry.value; i++) entry.key,
     ];
-    widget.onConfirm(selected, _selectedPreparation);
+    widget.onConfirm(
+      selected,
+      _selectedPreparation,
+      _selectedSauce == 'Tanpa Saus' ? null : _selectedSauce,
+    );
     Navigator.of(context).pop();
   }
 
@@ -216,6 +234,31 @@ class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
               const SizedBox(width: 10),
               _buildPrepOption('Bakar', Icons.local_fire_department_outlined),
             ],
+          ),
+
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: Color(0xFFEEEEEE)),
+          const SizedBox(height: 16),
+
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Pilihan Saus',
+              style: AppTextStyles.labelSemiBold.copyWith(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children:
+                widget.sauceOptions
+                    .map((sauce) => _buildSauceOption(sauce))
+                    .toList(),
           ),
 
           const SizedBox(height: 16),
@@ -454,6 +497,39 @@ class _PilihBahanBottomSheetState extends State<PilihBahanBottomSheet> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSauceOption(String label) {
+    final isSelected = _selectedSauce == label;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedSauce = label;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color:
+              isSelected
+                  ? AppColors.primary.withValues(alpha: 0.08)
+                  : const Color(0xFFFAFAFA),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : const Color(0xFFE8E8E8),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.bodyMedium.copyWith(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? AppColors.primary : AppColors.textSecondary,
           ),
         ),
       ),

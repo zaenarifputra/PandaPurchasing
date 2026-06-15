@@ -113,6 +113,7 @@ NotificationType _mapType(String? type) {
   switch (type) {
     case 'stok_kritis':
     case 'stok_menipis':
+    case 'stok':
     case 'restock':
     case 'stok_rusak':
       return NotificationType.restock;

@@ -39,6 +39,15 @@ class KasirScreen extends ConsumerWidget {
     'Lumpia',
   ];
 
+  static const _sauceOptions = [
+    'Tanpa Saus',
+    'Saus Sambal',
+    'Saus Mentai',
+    'Chili Oil',
+    'Mayones',
+    'Saus Tomat',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final productsByCategoryAsync = ref.watch(
@@ -297,12 +306,17 @@ class KasirScreen extends ConsumerWidget {
             (_) => PilihBahanBottomSheet(
               availableBahan: _mixBahanOptions,
               maxSelection: _mixSelectionLimit(product),
-              onConfirm: (selectedBahan, preparation) async {
+              sauceOptions: _sauceOptions,
+              onConfirm: (selectedBahan, preparation, sauce) async {
+                final catatan = _composeItemCatatan(
+                  preparation: preparation,
+                  sauce: sauce,
+                );
                 final prospectiveItems = _cartWithAddedItem(
                   ref.read(cartProvider),
                   product,
                   selectedBahan: selectedBahan,
-                  catatan: preparation,
+                  catatan: catatan,
                 );
                 final stockReady = await _validateStockBeforePayment(
                   context,
@@ -316,15 +330,21 @@ class KasirScreen extends ConsumerWidget {
                     .addItem(
                       product,
                       selectedBahan: selectedBahan,
-                      catatan: preparation,
+                      catatan: catatan,
                     );
               },
             ),
       );
     } else {
+      final sauce = await _showSauceSelectionSheet(context, product);
+      if (!context.mounted) return;
+      if (sauce == null) return;
+
+      final catatan = _composeItemCatatan(sauce: sauce);
       final prospectiveItems = _cartWithAddedItem(
         ref.read(cartProvider),
         product,
+        catatan: catatan,
       );
       final stockReady = await _validateStockBeforePayment(
         context,
@@ -333,7 +353,7 @@ class KasirScreen extends ConsumerWidget {
       );
       if (!stockReady || !context.mounted) return;
 
-      ref.read(cartProvider.notifier).addItem(product);
+      ref.read(cartProvider.notifier).addItem(product, catatan: catatan);
     }
   }
 
@@ -376,7 +396,7 @@ class KasirScreen extends ConsumerWidget {
     final prospectiveItems = _cartWithAddedItem(
       ref.read(cartProvider),
       selectedProduct,
-      catatan: 'Mentai',
+      catatan: _composeItemCatatan(preparation: 'Mentai'),
     );
     final stockReady = await _validateStockBeforePayment(
       context,
@@ -385,7 +405,192 @@ class KasirScreen extends ConsumerWidget {
     );
     if (!stockReady || !context.mounted) return;
 
-    ref.read(cartProvider.notifier).addItem(selectedProduct, catatan: 'Mentai');
+    ref
+        .read(cartProvider.notifier)
+        .addItem(
+          selectedProduct,
+          catatan: _composeItemCatatan(preparation: 'Mentai'),
+        );
+  }
+
+  Future<String?> _showSauceSelectionSheet(
+    BuildContext context,
+    Product product,
+  ) {
+    var selectedSauce = 'Tanpa Saus';
+
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
+      builder:
+          (sheetContext) => StatefulBuilder(
+            builder:
+                (context, setSheetState) => Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE0E0E0),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Pilihan Saus',
+                                style: AppTextStyles.heading2.copyWith(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.pop(sheetContext),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          product.name,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children:
+                              _sauceOptions.map((sauce) {
+                                final isSelected = selectedSauce == sauce;
+                                return GestureDetector(
+                                  onTap:
+                                      () => setSheetState(
+                                        () => selectedSauce = sauce,
+                                      ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          isSelected
+                                              ? AppColors.primary.withValues(
+                                                alpha: 0.08,
+                                              )
+                                              : const Color(0xFFFAFAFA),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color:
+                                            isSelected
+                                                ? AppColors.primary
+                                                : const Color(0xFFE8E8E8),
+                                        width: isSelected ? 1.5 : 1,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      sauce,
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        fontSize: 13,
+                                        fontWeight:
+                                            isSelected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                        color:
+                                            isSelected
+                                                ? AppColors.primary
+                                                : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                        ),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed:
+                                () => Navigator.pop(
+                                  sheetContext,
+                                  selectedSauce == 'Tanpa Saus'
+                                      ? ''
+                                      : selectedSauce,
+                                ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: Text(
+                              'Tambahkan ke Keranjang',
+                              style: AppTextStyles.labelSemiBold.copyWith(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+          ),
+    );
+  }
+
+  String? _composeItemCatatan({String? preparation, String? sauce}) {
+    final parts = <String>[];
+    final cleanPreparation = preparation?.trim();
+    final cleanSauce = sauce?.trim();
+
+    if (cleanPreparation != null && cleanPreparation.isNotEmpty) {
+      parts.add(cleanPreparation);
+    }
+    if (cleanSauce != null && cleanSauce.isNotEmpty) {
+      parts.add('Saus: $cleanSauce');
+    }
+
+    return parts.isEmpty ? null : parts.join(' | ');
+  }
+
+  String? _appendPlasticCatatan(String? catatan, String plasticSize) {
+    final cleanPlastic = plasticSize.trim();
+    if (cleanPlastic.isEmpty) return catatan;
+
+    final plasticText = 'Plastik: $cleanPlastic';
+    if (catatan == null || catatan.trim().isEmpty) return plasticText;
+    if (catatan.contains('Plastik:')) return catatan;
+    return '${catatan.trim()} | $plasticText';
   }
 
   Future<Product?> _showMentaiVariantSheet(
@@ -585,8 +790,9 @@ class KasirScreen extends ConsumerWidget {
   Future<bool> _validateStockBeforePayment(
     BuildContext context,
     WidgetRef ref,
-    List<CartItem> items,
-  ) async {
+    List<CartItem> items, {
+    String? plasticSize,
+  }) async {
     try {
       final stocks = await ref.read(allStockItemsProvider.future);
       if (!context.mounted) return false;
@@ -594,6 +800,14 @@ class KasirScreen extends ConsumerWidget {
         for (final stock in stocks) _ingredientKey(stock.name): stock,
       };
       final requiredByKey = <String, int>{};
+      final strictStockKeys = <String>{
+        'ayam_ori',
+        'ayam_udang',
+        'smokebeef',
+        'keju',
+        'nori',
+        'lumpia',
+      };
 
       for (final item in items) {
         for (final supplyKey in _transactionSupplyKeysForProduct(
@@ -604,10 +818,18 @@ class KasirScreen extends ConsumerWidget {
               (requiredByKey[supplyKey] ?? 0) + item.quantity;
         }
 
+        final sauceKey = _sauceKeyFromCatatan(item.catatan);
+        if (sauceKey != null) {
+          requiredByKey[sauceKey] =
+              (requiredByKey[sauceKey] ?? 0) + item.quantity;
+          strictStockKeys.add(sauceKey);
+        }
+
         if (item.selectedBahan.isNotEmpty) {
           for (final bahan in item.selectedBahan) {
             final key = _ingredientKey(bahan);
             requiredByKey[key] = (requiredByKey[key] ?? 0) + item.quantity;
+            strictStockKeys.add(key);
           }
           continue;
         }
@@ -617,6 +839,13 @@ class KasirScreen extends ConsumerWidget {
         requiredByKey[ingredientKey] =
             (requiredByKey[ingredientKey] ?? 0) +
             (_stockDeductionPerProduct(item.product) * item.quantity);
+        strictStockKeys.add(ingredientKey);
+      }
+
+      final plasticKey = _plasticKey(plasticSize);
+      if (plasticKey != null) {
+        requiredByKey[plasticKey] = (requiredByKey[plasticKey] ?? 0) + 1;
+        strictStockKeys.add(plasticKey);
       }
 
       for (final entry in requiredByKey.entries) {
@@ -625,15 +854,7 @@ class KasirScreen extends ConsumerWidget {
         final label = _ingredientLabel(entry.key);
 
         if (stock == null) {
-          const allowedIngredients = {
-            'ayam_ori',
-            'ayam_udang',
-            'smokebeef',
-            'keju',
-            'nori',
-            'lumpia',
-          };
-          if (!allowedIngredients.contains(entry.key)) {
+          if (!strictStockKeys.contains(entry.key)) {
             continue; // Skip validation for supply items not present in database
           }
           await _showStockIssueDialog(
@@ -737,6 +958,20 @@ class KasirScreen extends ConsumerWidget {
     return const [];
   }
 
+  String? _sauceKeyFromCatatan(String? catatan) {
+    if (catatan == null || catatan.trim().isEmpty) return null;
+    final match = RegExp(r'Saus:\s*([^|]+)').firstMatch(catatan);
+    final sauce = match?.group(1)?.trim();
+    if (sauce == null || sauce.isEmpty) return null;
+    return _ingredientKey(sauce);
+  }
+
+  String? _plasticKey(String? plasticSize) {
+    final cleanPlastic = plasticSize?.trim();
+    if (cleanPlastic == null || cleanPlastic.isEmpty) return null;
+    return _ingredientKey(cleanPlastic);
+  }
+
   String _ingredientKey(String label) {
     final normalized = label.toLowerCase().replaceAll('_', ' ').trim();
     if (normalized.contains('ayam original') ||
@@ -771,6 +1006,17 @@ class KasirScreen extends ConsumerWidget {
         normalized.contains('kukus')) {
       return 'kemasan_kukus';
     }
+    if (normalized.contains('saus sambal')) return 'saus_sambal';
+    if (normalized.contains('saus mentai')) return 'saus_mentai';
+    if (normalized.contains('chili oil') || normalized.contains('chilli oil')) {
+      return 'chili_oil';
+    }
+    if (normalized.contains('mayones') || normalized.contains('mayo')) {
+      return 'mayones';
+    }
+    if (normalized.contains('saus tomat')) return 'saus_tomat';
+    if (normalized.contains('plastik besar')) return 'plastik_besar';
+    if (normalized.contains('plastik kecil')) return 'plastik_kecil';
     if (normalized.contains('kotak') ||
         normalized.contains('box') ||
         normalized.contains('dus') ||
@@ -813,6 +1059,20 @@ class KasirScreen extends ConsumerWidget {
         return 'Kemasan Bakar';
       case 'plastik':
         return 'Plastik';
+      case 'plastik_besar':
+        return 'Plastik Besar';
+      case 'plastik_kecil':
+        return 'Plastik Kecil';
+      case 'saus_sambal':
+        return 'Saus Sambal';
+      case 'saus_mentai':
+        return 'Saus Mentai';
+      case 'chili_oil':
+        return 'Chili Oil';
+      case 'mayones':
+        return 'Mayones';
+      case 'saus_tomat':
+        return 'Saus Tomat';
       default:
         return key.replaceAll('_', ' ');
     }
@@ -832,7 +1092,7 @@ class KasirScreen extends ConsumerWidget {
       constraints: const BoxConstraints(maxWidth: double.infinity),
       builder:
           (_) => OrderReviewSheet(
-            onLanjut: () async {
+            onLanjut: (selectedPlastic) async {
               // Re-read current cart (may have changed in review sheet)
               final currentItems = ref.read(cartProvider);
               final currentTotal = ref.read(cartTotalPriceProvider);
@@ -842,6 +1102,7 @@ class KasirScreen extends ConsumerWidget {
                 context,
                 ref,
                 currentItems,
+                plasticSize: selectedPlastic,
               );
               if (!stockReady || !context.mounted) return;
 
@@ -862,6 +1123,7 @@ class KasirScreen extends ConsumerWidget {
                           currentItems,
                           currentTotal,
                           method,
+                          selectedPlastic,
                         );
                       },
                     ),
@@ -878,6 +1140,7 @@ class KasirScreen extends ConsumerWidget {
     List<CartItem> items,
     int total,
     String paymentMethod,
+    String plasticSize,
   ) async {
     // Show loading dialog
     showDialog(
@@ -909,17 +1172,25 @@ class KasirScreen extends ConsumerWidget {
       }
 
       // Convert CartItems ke TransactionItems
-      final transactionItems =
-          items.map((cartItem) {
-            return TransactionItem(
-              productId: cartItem.product.id,
-              productName: cartItem.product.name,
-              quantity: cartItem.quantity,
-              pricePerItem: cartItem.product.price,
-              selectedBahan: cartItem.selectedBahan,
-              catatan: cartItem.catatan,
-            );
-          }).toList();
+      final transactionItems = <TransactionItem>[];
+      for (var index = 0; index < items.length; index++) {
+        final cartItem = items[index];
+        final catatan =
+            index == 0
+                ? _appendPlasticCatatan(cartItem.catatan, plasticSize)
+                : cartItem.catatan;
+
+        transactionItems.add(
+          TransactionItem(
+            productId: cartItem.product.id,
+            productName: cartItem.product.name,
+            quantity: cartItem.quantity,
+            pricePerItem: cartItem.product.price,
+            selectedBahan: cartItem.selectedBahan,
+            catatan: catatan,
+          ),
+        );
+      }
 
       // Determine payment method enum
       final paymentMethodEnum =
